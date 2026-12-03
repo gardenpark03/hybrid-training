@@ -470,7 +470,7 @@ function EntryCard({
                   <NumInput value={st.seconds} onChange={(v) => setAt(i, { seconds: v })} placeholder={ph?.seconds != null ? `${ph.seconds}초` : '초'} className="col-span-3 px-1 py-2" />
                 )}
                 <div className="flex justify-center">
-                  <Check checked={st.done} onChange={() => toggleDone(i)} size={30} />
+                  <Check checked={st.done} onChange={() => toggleDone(i)} size={30} label={`${e.name} ${st.side ? (st.side === 'L' ? '왼쪽 ' : '오른쪽 ') : ''}${i + 1}세트 완료`} />
                 </div>
               </div>
             )

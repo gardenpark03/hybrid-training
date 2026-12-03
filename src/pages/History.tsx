@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db, useAlive } from '../lib/db'
-import { formatDuration, formatKDate } from '../lib/dates'
+import { formatDuration, formatKDate, mondayOf, todayISO } from '../lib/dates'
 import { setSummary } from '../lib/actions'
-import { Badge, Card, Chip, Empty, Page } from '../components/ui'
+import { Badge, Card, Chip, Empty, Page, Stat } from '../components/ui'
 
 export default function HistoryPage() {
   const nav = useNavigate()
@@ -30,8 +30,18 @@ export default function HistoryPage() {
     return rows
   }, [q, sessions])
 
+  const weekStart = mondayOf(todayISO())
+  const thisWeek = sessions.filter((s) => s.date >= weekStart && s.finishedAt)
+  const weekSets = thisWeek.reduce((a, s) => a + s.entries.filter((e) => !e.isWarmup && e.track !== 'check').reduce((b, e) => b + e.sets.filter((x) => x.done).length, 0), 0)
+  const weekMin = thisWeek.reduce((a, s) => a + ((s.finishedAt ?? s.startedAt) - s.startedAt) / 60000, 0)
+
   return (
     <Page title="운동 기록" back>
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="이번 주 운동" value={`${thisWeek.length}회`} />
+        <Stat label="이번 주 세트" value={weekSets} />
+        <Stat label="이번 주 시간" value={`${Math.round(weekMin)}분`} />
+      </div>
       {names.length > 0 && (
         <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
           <Chip active={!q} onClick={() => setQ('')}>

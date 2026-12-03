@@ -137,6 +137,7 @@ export default function TodayPage() {
       sub={<WeekStrip date={date} onPick={setDate} routine={routine} label={wi.label} labelTone={wi.isDeload ? 'amber' : wi.isMeasureWeek || wi.beforeStart ? 'violet' : 'green'} />}
     >
       <BackupReminder />
+      <ResumeBanner />
 
       {wi.beforeStart && (
         <Card className="border-violet-200 bg-violet-50 dark:border-violet-900 dark:bg-violet-950/40">
@@ -555,6 +556,29 @@ function SkillPicker({ open, onClose, onPick }: { open: boolean; onClose: () => 
         })}
       </div>
     </Sheet>
+  )
+}
+
+/** 끝내지 않은 운동 기록이 있으면 이어서 하기 */
+function ResumeBanner() {
+  const nav = useNavigate()
+  const open = useLiveQuery(() => db.sessions.filter((s) => !s.finishedAt && !s.deleted).toArray(), []) ?? []
+  const recent = open.filter((s) => Date.now() - s.startedAt < 12 * 3600_000).sort((a, b) => b.startedAt - a.startedAt)[0]
+  if (!recent) return null
+  const work = recent.entries.filter((e) => !e.isWarmup && e.track !== 'check')
+  const done = work.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0)
+  const total = work.reduce((a, e) => a + e.sets.length, 0)
+  return (
+    <button type="button" onClick={() => nav(`/session/${recent.id}`)} className="flex w-full items-center gap-3 rounded-2xl bg-emerald-500 px-4 py-3 text-left text-white shadow-sm active:bg-emerald-600 dark:text-slate-950">
+      <IconPlay size={18} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold">기록 중: {recent.title}</span>
+        <span className="block text-xs opacity-90">
+          {done}/{total} 세트 · 눌러서 이어서 하기
+        </span>
+      </span>
+      <IconChevron size={18} />
+    </button>
   )
 }
 

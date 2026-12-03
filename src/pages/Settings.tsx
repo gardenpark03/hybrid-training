@@ -108,7 +108,7 @@ export default function SettingsPage() {
         </Button>
       </Collapse>
 
-      <p className="pt-2 text-center text-xs text-slate-400">하이브리드 루틴 · 기록은 이 폰에 저장돼요</p>
+      <p className="pt-2 text-center text-xs text-slate-400">하이브리드 루틴 · 기록은 이 폰에 저장돼요 · 버전 {__BUILD_TIME__.slice(0, 16).replace('T', ' ')}</p>
     </Page>
   )
 }

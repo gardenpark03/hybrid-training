@@ -5,7 +5,7 @@ import { asymmetry, e1rm, paceText, round1, runCap, strengthHistory, verdictFor,
 import { saveBody } from '../lib/actions'
 import type { BodyLog, LiftKey, MeasureDoc, MeasureEntry, MeasureItem, RunLog, SettingsDoc, StrengthEntry } from '../lib/types'
 import { DAY_LABEL } from '../lib/types'
-import { MEASURE_CATS } from '../data/measure'
+import { MEASURE_CATS, measureDayOf } from '../data/measure'
 import { Badge, Button, Card, Chip, Collapse, Empty, Field, NumInput, Page, SectionTitle, Segmented, Sheet, Stat, TextInput, confirmAsk, cx, toast } from '../components/ui'
 import { LineChart } from '../components/LineChart'
 import { RunSheet } from '../components/Sheets'
@@ -48,7 +48,7 @@ function MeasureTab() {
   const settings = useDoc<SettingsDoc>('settings')
   const entries = useAlive(() => db.measures.toArray(), []) ?? []
   const [open, setOpen] = useState<MeasureItem | null>(null)
-  const [cat, setCat] = useState<string>('전체')
+  const [cat, setCat] = useState<string>(() => (weekInfo(todayISO(), settings.startDate, settings.deloadEvery).isMeasureWeek ? '오늘' : '전체'))
   const today = todayISO()
   const wi = weekInfo(today, settings.startDate, settings.deloadEvery)
 
@@ -62,9 +62,9 @@ function MeasureTab() {
   }, [entries])
 
   const baselineDone = doc.items.filter((it) => entries.some((e) => e.itemId === it.id && e.date >= settings.startDate)).length
-  const cats = ['전체', ...MEASURE_CATS.filter((c) => doc.items.some((i) => i.cat === c)), ...[...new Set(doc.items.map((i) => i.cat))].filter((c) => !(MEASURE_CATS as readonly string[]).includes(c))]
-  const shown = doc.items.filter((i) => cat === '전체' || i.cat === cat)
+  const cats = [...(wi.isMeasureWeek ? ['오늘'] : []), '전체', ...MEASURE_CATS.filter((c) => doc.items.some((i) => i.cat === c)), ...[...new Set(doc.items.map((i) => i.cat))].filter((c) => !(MEASURE_CATS as readonly string[]).includes(c))]
   const todayKey = dayKeyOf(today)
+  const shown = doc.items.filter((i) => cat === '전체' || (cat === '오늘' ? measureDayOf(i) === todayKey : i.cat === cat))
 
   return (
     <>

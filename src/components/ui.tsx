@@ -119,12 +119,13 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
   )
 }
 
-export function Check({ checked, onChange, size = 26 }: { checked: boolean; onChange: () => void; size?: number }) {
+export function Check({ checked, onChange, size = 26, label }: { checked: boolean; onChange: () => void; size?: number; label?: string }) {
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
+      aria-label={label}
       onClick={(e) => {
         e.stopPropagation()
         onChange()
@@ -268,7 +269,7 @@ export function ToastHost() {
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-950/60">
+    <div className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="text-[11px] font-medium text-slate-500">{label}</div>
       <div className="text-lg font-bold tabular-nums">{value}</div>
       {sub && <div className="text-[11px] text-slate-400">{sub}</div>}

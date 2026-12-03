@@ -5,6 +5,7 @@ import { getSyncConfig, scheduleSync, syncNow } from './lib/sync'
 import { RestTimerProvider } from './components/RestTimer'
 import { ToastHost, cx } from './components/ui'
 import { Onboarding } from './components/Onboarding'
+import { UpdateBanner } from './components/UpdateBanner'
 import { IconChart, IconFood, IconHome, IconList, IconTarget } from './components/Icons'
 import TodayPage from './pages/Today'
 import RoutinePage from './pages/Routine'
@@ -115,6 +116,7 @@ export default function App() {
         <TabBar />
         <ToastHost />
         <Onboarding />
+        <UpdateBanner />
       </RestTimerProvider>
     </HashRouter>
   )

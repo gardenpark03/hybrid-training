@@ -53,8 +53,9 @@ function DayView({ n }: { n: NutritionDoc }) {
     <>
       <div className="flex gap-1.5">
         {DAY_KEYS.map((k) => (
-          <Chip key={k} active={day === k} onClick={() => setDay(k)} className="flex-1 px-0">
+          <Chip key={k} active={day === k} onClick={() => setDay(k)} className="relative flex-1 px-0">
             {DAY_LABEL[k]}
+            {k === dayKeyOf(todayISO()) && <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-emerald-500" />}
           </Chip>
         ))}
       </div>
