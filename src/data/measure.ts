@@ -1,4 +1,4 @@
-import type { MeasureDoc, MeasureItem, MeasureKind } from '../lib/types'
+import type { DayKey, MeasureDoc, MeasureItem, MeasureKind } from '../lib/types'
 
 function m(id: string, cat: string, name: string, unit: string, kind: MeasureKind = 'single', how?: string, lowerIsBetter?: boolean): MeasureItem {
   return { id, cat, name, unit, kind, how, lowerIsBetter }
@@ -80,4 +80,32 @@ export const SEED_MEASURE: MeasureDoc = {
     { what: '추정 1RM', when: '디로드 주 또는 12주마다' },
     { what: '5km 기록', when: '4주차, 이후 디로드 주마다' },
   ],
+}
+
+
+const DAY_BY_ID: Record<string, DayKey> = {
+  'as-dbbench': 'mon',
+  'as-bss': 'tue',
+  'as-sideplank': 'thu',
+  'as-dbrow': 'fri',
+  'as-pallof': 'fri',
+  'hs-wall': 'thu',
+  fukuda: 'thu',
+  run30: 'sat',
+  run30hr: 'sat',
+}
+const DAY_BY_CAT: Record<string, DayKey> = {
+  '몸 상태': 'mon',
+  자세: 'mon',
+  가동범위: 'mon',
+  '맨몸 퍼포먼스': 'wed',
+  '맨몸 기술': 'wed',
+  코어: 'thu',
+  러닝: 'sat',
+}
+
+/** 측정 주에 이 항목을 재는 요일 (생활 항목처럼 평균이면 undefined) */
+export function measureDayOf(item: MeasureItem): DayKey | undefined {
+  if (item.id === 'run5k') return undefined
+  return DAY_BY_ID[item.id] ?? DAY_BY_CAT[item.cat]
 }

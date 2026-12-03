@@ -148,6 +148,8 @@ export interface BodyLog extends Syncable {
   sleep?: number
   rhr?: number
   condition?: number
+  /** 마신 물 (ml) */
+  water?: number
   note?: string
 }
 

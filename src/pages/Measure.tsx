@@ -148,7 +148,7 @@ function MeasureTab() {
   )
 }
 
-function MeasureSheet({ item, entries, onClose }: { item: MeasureItem; entries: MeasureEntry[]; onClose: () => void }) {
+export function MeasureSheet({ item, entries, onClose }: { item: MeasureItem; entries: MeasureEntry[]; onClose: () => void }) {
   const [date, setDate] = useState(todayISO())
   const [value, setValue] = useState<number | undefined>()
   const [left, setLeft] = useState<number | undefined>()

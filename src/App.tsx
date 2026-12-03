@@ -4,6 +4,7 @@ import { onLocalChange, seedIfNeeded } from './lib/db'
 import { getSyncConfig, scheduleSync, syncNow } from './lib/sync'
 import { RestTimerProvider } from './components/RestTimer'
 import { ToastHost, cx } from './components/ui'
+import { Onboarding } from './components/Onboarding'
 import { IconChart, IconFood, IconHome, IconList, IconTarget } from './components/Icons'
 import TodayPage from './pages/Today'
 import RoutinePage from './pages/Routine'
@@ -34,11 +35,17 @@ function TabBar() {
             to={to}
             end={end}
             className={({ isActive }) =>
-              cx('flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2 text-[11px] font-semibold', isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400')
+              cx('flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-1.5 text-[11px] font-semibold transition', isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400')
             }
           >
-            <Icon size={23} />
-            {label}
+            {({ isActive }) => (
+              <>
+                <span className={cx('flex h-8 w-14 items-center justify-center rounded-full transition', isActive && 'bg-emerald-50 dark:bg-emerald-950/60')}>
+                  <Icon size={22} />
+                </span>
+                {label}
+              </>
+            )}
           </NavLink>
         ))}
       </div>
@@ -107,6 +114,7 @@ export default function App() {
         </Routes>
         <TabBar />
         <ToastHost />
+        <Onboarding />
       </RestTimerProvider>
     </HashRouter>
   )

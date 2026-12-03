@@ -218,3 +218,27 @@ export function parseSetCount(prescription: string): number | null {
 export function round1(n: number): number {
   return Math.round(n * 10) / 10
 }
+
+// ───────── 시간 ─────────
+const WORD_TIME: Record<string, number> = {
+  오전: 7 * 60,
+  '러닝 전': 7 * 60,
+  저녁: 20 * 60,
+  '헬스 직후': 20 * 60 + 30,
+  '귀가 후': 21 * 60,
+}
+
+/** "18:00", "오전", "귀가 후" 같은 시간 표기를 분으로 (모르면 null) */
+export function timeToMinutes(t?: string): number | null {
+  if (!t) return null
+  const m = t.match(/(\d{1,2}):(\d{2})/)
+  if (m) return Number(m[1]) * 60 + Number(m[2])
+  for (const [k, v] of Object.entries(WORD_TIME)) if (t.includes(k)) return v
+  return null
+}
+
+/** "2.5–3.0L", "약 2.0L" → 앞쪽 숫자(L) */
+export function parseLiters(s: string): number | null {
+  const m = s.match(/(\d+(?:\.\d+)?)/)
+  return m ? Number(m[1]) : null
+}

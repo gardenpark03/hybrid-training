@@ -1,4 +1,4 @@
-import { SYNC_TABLES, tableOf, type SyncTable } from './db'
+import { SYNC_TABLES, setMeta, tableOf, type SyncTable } from './db'
 import type { Syncable } from './types'
 
 export interface BackupFile {
@@ -16,6 +16,7 @@ export async function buildBackup(): Promise<BackupFile> {
 
 export async function downloadBackup(): Promise<void> {
   const data = await buildBackup()
+  await setMeta('lastBackupAt', Date.now())
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
   const date = data.exportedAt.slice(0, 10)
   const name = `루틴-백업-${date}.json`

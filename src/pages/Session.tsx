@@ -3,9 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, remove, save, useDoc } from '../lib/db'
 import { formatDuration, formatKDate } from '../lib/dates'
-import { e1rm, parseRestSeconds, round1 } from '../lib/calc'
+import { e1rm, parseRestSeconds, round1, strengthHistory } from '../lib/calc'
 import { finishSession, previousEntry, setSummary } from '../lib/actions'
-import type { Session, SessionEntry, SetLog, SettingsDoc, SkillsDoc, TrackType } from '../lib/types'
+import type { LiftKey, Session, SessionEntry, SetLog, SettingsDoc, SkillsDoc, StrengthEntry, TrackType } from '../lib/types'
 import { Badge, Button, Card, Check, Chip, Field, NumInput, Page, Sheet, TextInput, confirmAsk, cx, toast } from '../components/ui'
 import { IconPlus, IconTrash } from '../components/Icons'
 import { useRestTimer } from '../components/RestTimer'
@@ -40,6 +40,73 @@ function referenceSet(e: SessionEntry, prev: SessionEntry | undefined, i: number
   return sameSideAbove ?? fromPrev ?? (above?.done ? above : undefined)
 }
 
+interface Summary {
+  minutes: number
+  sets: number
+  exercises: number
+  volume: number
+  reps: number
+  prs: { name: string; value: number; prev: number; weighted: boolean }[]
+  skillLogs: number
+}
+
+function buildSummary(s: Session, others: Session[], manual: StrengthEntry[], bodyweight: number, skillLogs: number): Summary {
+  const work = s.entries.filter((e) => !e.isWarmup && e.track !== 'check')
+  const sets = work.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0)
+  const exercises = work.filter((e) => e.sets.some((x) => x.done)).length
+  const volume = work
+    .filter((e) => e.track === 'weight')
+    .reduce((a, e) => a + e.sets.filter((x) => x.done).reduce((b, x) => b + (x.weight ?? 0) * (x.reps ?? 0), 0), 0)
+  const reps = work
+    .filter((e) => e.track === 'bodyweight')
+    .reduce((a, e) => a + e.sets.filter((x) => x.done).reduce((b, x) => b + (x.reps ?? 0), 0), 0)
+  const prs: Summary['prs'] = []
+  const seen = new Set<LiftKey>()
+  for (const e of work) {
+    if (!e.lift || seen.has(e.lift)) continue
+    seen.add(e.lift)
+    const weighted = e.track === 'weighted'
+    const bw = weighted ? bodyweight : 0
+    const now = Math.max(0, ...e.sets.filter((x) => x.done && x.reps && x.rpe != null).map((x) => e1rm((x.weight ?? 0) + bw, x.reps ?? 0, x.rpe) - bw))
+    if (!now) continue
+    const hist = strengthHistory(e.lift, manual, others, bodyweight)
+    const prev = Math.max(0, ...hist.map((h) => (weighted ? h.added ?? 0 : h.value)))
+    if (now > prev + 0.05) prs.push({ name: e.name, value: now, prev, weighted })
+  }
+  return { minutes: Math.max(1, Math.round(((s.finishedAt ?? Date.now()) - s.startedAt) / 60000)), sets, exercises, volume, reps, prs, skillLogs }
+}
+
+/** 운동하는 동안 화면이 꺼지지 않게 (아이폰 16.4+ 지원) */
+function useWakeLock(active: boolean) {
+  useEffect(() => {
+    if (!active) return
+    type WakeLockSentinelLike = { release: () => Promise<void> }
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<WakeLockSentinelLike> } }
+    if (!nav.wakeLock) return
+    let lock: WakeLockSentinelLike | null = null
+    let alive = true
+    const acquire = async () => {
+      try {
+        const l = await nav.wakeLock!.request('screen')
+        if (alive) lock = l
+        else void l.release()
+      } catch {
+        /* 배터리 절약 모드 등에서는 실패할 수 있음 */
+      }
+    }
+    void acquire()
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void acquire()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      alive = false
+      document.removeEventListener('visibilitychange', onVis)
+      void lock?.release()
+    }
+  }, [active])
+}
+
 export default function SessionPage() {
   const { id } = useParams()
   const nav = useNavigate()
@@ -49,6 +116,8 @@ export default function SessionPage() {
   const settings = useDoc<SettingsDoc>('settings')
   const timer = useRestTimer()
   const [addOpen, setAddOpen] = useState(false)
+  const [summary, setSummary] = useState<Summary | null>(null)
+  const manual = useLiveQuery(() => db.strength.toArray(), []) ?? []
 
   // 화면에서 바로 반영되는 작업용 사본. 저장은 뒤에서 (빠르게 눌러도 값이 지워지지 않게)
   const [draft, setDraft] = useState<Session | null>(null)
@@ -86,6 +155,21 @@ export default function SessionPage() {
     [mutate],
   )
 
+  useWakeLock(!!draft && !draft.finishedAt)
+
+  // 지금 할 운동: 아직 안 끝난 첫 운동
+  const currentIdx = draft ? draft.entries.findIndex((e) => e.track !== 'check' && e.sets.length > 0 && e.sets.some((x) => !x.done)) : -1
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    if (currentIdx < 0) return
+    const el = document.getElementById(`entry-${currentIdx}`)
+    if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350)
+  }, [currentIdx])
+
   if (stored === undefined || (stored && !stored.deleted && !draft)) {
     return (
       <Page title="기록" back>
@@ -110,8 +194,8 @@ export default function SessionPage() {
     dirty.current = false
     const made = await finishSession(cur, skills)
     timer.stop()
-    toast(made > 0 ? `운동 완료 · 기술 기록 ${made}개 저장` : '운동 완료!')
-    nav('/', { replace: true })
+    const others = all.filter((x) => x.id !== cur.id && !x.deleted)
+    setSummary(buildSummary({ ...cur, finishedAt: cur.finishedAt ?? Date.now() }, others, manual, settings.bodyweight, made))
   }
 
   return (
@@ -132,8 +216,9 @@ export default function SessionPage() {
       }
     >
       {s.entries.map((e, i) => (
+        <div key={`${e.exerciseId}-${i}`} id={`entry-${i}`} className={cx('scroll-mt-28', e.group && 'border-l-4 border-emerald-400 pl-2 dark:border-emerald-700')}>
         <EntryCard
-          key={`${e.exerciseId}-${i}`}
+          isCurrent={i === currentIdx}
           entry={e}
           prev={previousEntry(all, e.exerciseId, s)}
           bodyweight={settings.bodyweight}
@@ -153,6 +238,7 @@ export default function SessionPage() {
             if (sec) timer.start(sec, e.name)
           }}
         />
+        </div>
       ))}
 
       <Button variant="soft" className="w-full" onClick={() => setAddOpen(true)}>
@@ -183,6 +269,60 @@ export default function SessionPage() {
         </Button>
       </div>
 
+      <Sheet
+        open={!!summary}
+        onClose={() => nav('/', { replace: true })}
+        title="운동 완료 🎉"
+        footer={
+          <Button className="w-full" onClick={() => nav('/', { replace: true })}>
+            확인
+          </Button>
+        }
+      >
+        {summary && (
+          <>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-2xl bg-white p-3 dark:bg-slate-950">
+                <div className="text-2xl font-bold tabular-nums">{summary.minutes}</div>
+                <div className="text-[11px] text-slate-500">분</div>
+              </div>
+              <div className="rounded-2xl bg-white p-3 dark:bg-slate-950">
+                <div className="text-2xl font-bold tabular-nums">{summary.sets}</div>
+                <div className="text-[11px] text-slate-500">세트 · {summary.exercises}종목</div>
+              </div>
+              <div className="rounded-2xl bg-white p-3 dark:bg-slate-950">
+                {summary.volume > 0 ? (
+                  <>
+                    <div className="text-2xl font-bold tabular-nums">{summary.volume >= 1000 ? `${(summary.volume / 1000).toFixed(1)}t` : summary.volume}</div>
+                    <div className="text-[11px] text-slate-500">볼륨 (kg×회)</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold tabular-nums">{summary.reps}</div>
+                    <div className="text-[11px] text-slate-500">맨몸 반복</div>
+                  </>
+                )}
+              </div>
+            </div>
+            {summary.prs.length > 0 && (
+              <div className="rounded-2xl bg-amber-50 p-3 dark:bg-amber-950/40">
+                <div className="mb-1 text-sm font-bold text-amber-800 dark:text-amber-200">🏆 추정 1RM 최고 기록</div>
+                {summary.prs.map((p) => (
+                  <div key={p.name} className="flex justify-between text-sm">
+                    <span>{p.name}</span>
+                    <span className="font-semibold tabular-nums">
+                      {p.weighted ? '+' : ''}
+                      {round1(p.value)}kg {p.prev > 0 && <span className="text-xs font-normal text-slate-500">(이전 {p.weighted ? '+' : ''}{round1(p.prev)})</span>}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {summary.skillLogs > 0 && <p className="text-center text-sm text-slate-500">기술 기록 {summary.skillLogs}개를 자동으로 저장했어요</p>}
+          </>
+        )}
+      </Sheet>
+
       <AddExerciseSheet
         open={addOpen}
         onClose={() => setAddOpen(false)}
@@ -203,6 +343,7 @@ export default function SessionPage() {
 }
 
 function EntryCard({
+  isCurrent,
   entry: e,
   prev,
   bodyweight,
@@ -210,6 +351,7 @@ function EntryCard({
   onRemove,
   onSetDone,
 }: {
+  isCurrent: boolean
   entry: SessionEntry
   prev?: SessionEntry
   bodyweight: number
@@ -219,6 +361,15 @@ function EntryCard({
 }) {
   const [open, setOpen] = useState(!e.isWarmup && !(e.optional && e.sets.length === 0))
   const allDone = e.sets.length > 0 && e.sets.every((x) => x.done)
+  // 다 끝낸 운동은 접고, 지금 할 운동은 펼침
+  const prevDone = useRef(allDone)
+  useEffect(() => {
+    if (allDone && !prevDone.current) setOpen(false)
+    prevDone.current = allDone
+  }, [allDone])
+  useEffect(() => {
+    if (isCurrent) setOpen(true)
+  }, [isCurrent])
   const best = useMemo(() => {
     if (!e.lift) return 0
     const bw = e.track === 'weighted' ? bodyweight : 0
@@ -266,7 +417,7 @@ function EntryCard({
   }
 
   return (
-    <Card className={cx(allDone && 'border-emerald-300 dark:border-emerald-900', e.optional && e.sets.length === 0 && 'border-dashed')}>
+    <Card className={cx(allDone && 'border-emerald-300 dark:border-emerald-900', e.optional && e.sets.length === 0 && 'border-dashed', isCurrent && 'ring-2 ring-emerald-400 dark:ring-emerald-600')}>
       <button type="button" className="flex w-full items-start gap-2 text-left" onClick={() => setOpen((o) => !o)}>
         {e.group && <span className="mt-0.5 rounded-md bg-emerald-500 px-1.5 text-xs font-bold text-white dark:text-slate-950">{e.group}</span>}
         <div className="min-w-0 flex-1">
