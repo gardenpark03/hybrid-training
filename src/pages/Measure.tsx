@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import { db, newId, remove, save, saveDoc, useAlive, useDoc } from '../lib/db'
+import { db, newId, remove, restore, save, saveDoc, useAlive, useDoc } from '../lib/db'
 import { addDays, dayKeyOf, formatKDate, todayISO } from '../lib/dates'
 import { asymmetry, e1rm, paceText, round1, runCap, strengthHistory, verdictFor, weeklyWeights, weightAdvice, weekInfo } from '../lib/calc'
 import { saveBody } from '../lib/actions'
 import type { BodyLog, LiftKey, MeasureDoc, MeasureEntry, MeasureItem, RunLog, SettingsDoc, StrengthEntry } from '../lib/types'
 import { DAY_LABEL } from '../lib/types'
 import { MEASURE_CATS, measureDayOf } from '../data/measure'
-import { Badge, Button, Card, Chip, Collapse, Empty, Field, NumInput, Page, SectionTitle, Segmented, Sheet, Stat, TextInput, confirmAsk, cx, toast } from '../components/ui'
+import { Badge, Button, Card, Chip, Collapse, Empty, Field, NumInput, Page, ProgressBar, SectionTitle, Segmented, Sheet, Stat, TextInput, cx, toast, undoToast } from '../components/ui'
 import { LineChart } from '../components/LineChart'
 import { RunSheet } from '../components/Sheets'
-import { IconTrash } from '../components/Icons'
+import { PlateSheet } from '../components/Plates'
+import { percentTable } from '../lib/training'
+import { IconPlus, IconRun, IconScale, IconTrash, IconTrophy } from '../components/Icons'
 
 type Tab = 'measure' | 'body' | 'strength' | 'run'
 
@@ -70,16 +72,14 @@ function MeasureTab() {
     <>
       <Card>
         <SectionTitle right={<Badge tone="violet">{baselineDone}/{doc.items.length}</Badge>}>📏 기준값 측정 진행</SectionTitle>
-        <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-          <div className="h-full rounded-full bg-violet-500" style={{ width: `${(baselineDone / doc.items.length) * 100}%` }} />
-        </div>
+        <ProgressBar pct={doc.items.length ? baselineDone / doc.items.length : 0} color="bg-violet-500" />
         <p className="mt-2 text-xs text-slate-500">시작일({formatKDate(settings.startDate)}) 이후 한 번이라도 잰 항목 수예요. 근력(추정 1RM)은 '근력' 탭에서 기록해요.</p>
       </Card>
 
       <Collapse title={wi.isMeasureWeek ? '측정 주 일정 (이번 주!)' : '측정 주 일정'} defaultOpen={wi.isMeasureWeek}>
         <ul className="space-y-1.5">
           {doc.schedule.map((s) => (
-            <li key={s.day} className={cx('flex gap-2 rounded-xl px-3 py-2 text-sm', s.day === todayKey && wi.isMeasureWeek ? 'bg-violet-50 font-semibold dark:bg-violet-950/40' : 'bg-slate-50 dark:bg-slate-950/50')}>
+            <li key={s.day} className={cx('flex gap-2 rounded-xl px-3 py-2 text-sm', s.day === todayKey && wi.isMeasureWeek ? 'bg-violet-500/12 font-semibold' : 'bg-surface-2')}>
               <span className="w-5 shrink-0 font-bold text-violet-600">{DAY_LABEL[s.day]}</span>
               <span className="leading-relaxed">{s.text}</span>
             </li>
@@ -106,8 +106,8 @@ function MeasureTab() {
         ))}
       </div>
 
-      <Card className="p-0">
-        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+      <Card padded={false} className="overflow-hidden">
+        <ul className="divide-y divide-line">
           {shown.map((it) => {
             const e = latest.get(it.id)
             const v = verdictFor(it, e)
@@ -118,7 +118,7 @@ function MeasureTab() {
               : '—'
             return (
               <li key={it.id}>
-                <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen(it)}>
+                <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-black/[0.03] dark:active:bg-white/[0.04]" onClick={() => setOpen(it)}>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium">{it.name}</div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
@@ -181,7 +181,7 @@ export function MeasureSheet({ item, entries, onClose }: { item: MeasureItem; en
 
   return (
     <Sheet open onClose={onClose} title={item.name} footer={<Button className="w-full" onClick={submit}>저장</Button>}>
-      {item.how && <p className="rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{item.how}</p>}
+      {item.how && <p className="rounded-2xl bg-surface-2 px-3 py-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{item.how}</p>}
       <Field label="날짜">
         <TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </Field>
@@ -208,7 +208,7 @@ export function MeasureSheet({ item, entries, onClose }: { item: MeasureItem; en
         </Field>
       )}
       {preview.level !== 'none' && preview.text && (
-        <p className={cx('rounded-xl px-3 py-2 text-sm font-medium', preview.level === 'alert' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : preview.level === 'warn' ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300')}>
+        <p className={cx('rounded-xl px-3 py-2 text-sm font-medium', preview.level === 'alert' ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : preview.level === 'warn' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300')}>
           판정: {preview.text}
         </p>
       )}
@@ -220,7 +220,7 @@ export function MeasureSheet({ item, entries, onClose }: { item: MeasureItem; en
         <div className="mb-1 text-xs font-semibold text-slate-500">{bi ? '좌우 차이 (%) 추이' : '추이'}</div>
         <LineChart points={points} unit={bi ? '%' : item.unit} target={bi ? 15 : undefined} />
       </div>
-      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+      <ul className="divide-y divide-line">
         {sorted.map((e) => {
           const v = verdictFor(item, e)
           return (
@@ -232,7 +232,15 @@ export function MeasureSheet({ item, entries, onClose }: { item: MeasureItem; en
                 {v.text && <div className="text-xs font-normal text-slate-500">{v.text}</div>}
                 {e.note && <div className="text-xs font-normal text-slate-400">{e.note}</div>}
               </span>
-              <button type="button" aria-label="삭제" className="p-1.5 text-slate-400" onClick={() => confirmAsk('이 측정을 삭제할까요?') && void remove('measures', e.id)}>
+              <button
+                type="button"
+                aria-label="삭제"
+                className="p-1.5 text-slate-400"
+                onClick={async () => {
+                  await remove('measures', e.id)
+                  undoToast('측정을 지웠어요', () => restore('measures', e.id))
+                }}
+              >
                 <IconTrash size={16} />
               </button>
             </li>
@@ -252,7 +260,7 @@ function MeasureItemsEditor({ doc }: { doc: MeasureDoc }) {
     <div className="space-y-3">
       <ul className="max-h-72 space-y-1 overflow-y-auto">
         {doc.items.map((it) => (
-          <li key={it.id} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-sm dark:bg-slate-950/50">
+          <li key={it.id} className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-1.5 text-sm">
             <span className="flex-1">
               <span className="text-xs text-slate-400">{it.cat} · </span>
               {it.name}
@@ -261,7 +269,14 @@ function MeasureItemsEditor({ doc }: { doc: MeasureDoc }) {
               type="button"
               aria-label="항목 삭제"
               className="p-1 text-slate-400"
-              onClick={() => confirmAsk(`'${it.name}' 항목을 목록에서 뺄까요? (기록은 남아요)`) && void saveDoc({ ...doc, items: doc.items.filter((x) => x.id !== it.id) })}
+              onClick={async () => {
+                const prev = doc.items
+                await saveDoc({ ...doc, items: doc.items.filter((x) => x.id !== it.id) })
+                undoToast(`'${it.name}' 항목을 뺐어요 (기록은 남아요)`, async () => {
+                  const cur = (await db.docs.get('measure')) as MeasureDoc | undefined
+                  if (cur) await saveDoc({ ...cur, items: prev })
+                })
+              }}
             >
               <IconTrash size={15} />
             </button>
@@ -335,15 +350,32 @@ function BodyTab() {
       </Card>
 
       {advice && (
-        <Card className="border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40">
+        <Card tone="emerald">
           <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">{advice}</p>
           <p className="mt-1 text-xs text-emerald-700/80 dark:text-emerald-300/70">목표: 주 +{settings.weightGainMin}~{settings.weightGainMax}kg (설정에서 변경)</p>
         </Card>
       )}
 
       <Card>
-        <SectionTitle>체중 추이</SectionTitle>
-        <LineChart points={weightPts} unit="kg" />
+        <SectionTitle right={weightPts.length > 2 ? <span className="text-[11px] text-slate-400">굵은 선 = 7일 평균</span> : undefined}>체중 추이</SectionTitle>
+        <LineChart points={weightPts} unit="kg" smooth={7} />
+        {weightPts.length > 0 && (
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <MiniFigure label="최근" value={`${weightPts[weightPts.length - 1].value}kg`} />
+            <MiniFigure label="최저" value={`${Math.min(...weightPts.map((p) => p.value))}kg`} />
+            <MiniFigure
+              label="4주 변화"
+              value={(() => {
+                const from = addDays(todayISO(), -28)
+                const old = weightPts.find((p) => p.date >= from)
+                const now = weightPts[weightPts.length - 1]
+                if (!old || old === now) return '—'
+                const d = now.value - old.value
+                return `${d >= 0 ? '+' : ''}${d.toFixed(1)}kg`
+              })()}
+            />
+          </div>
+        )}
       </Card>
 
       <Card>
@@ -364,7 +396,7 @@ function BodyTab() {
               {[...weeks].reverse().map((w) => {
                 const inRange = w.change != null && w.change >= settings.weightGainMin && w.change <= settings.weightGainMax
                 return (
-                  <tr key={w.monday} className="border-t border-slate-100 dark:border-slate-800">
+                  <tr key={w.monday} className="border-t border-line">
                     <td className="py-1.5">{formatKDate(w.monday)}</td>
                     <td className="py-1.5 text-right font-semibold tabular-nums">{w.avg.toFixed(1)}</td>
                     <td className={cx('py-1.5 text-right tabular-nums', w.change == null ? 'text-slate-300' : inRange ? 'text-emerald-600' : 'text-amber-600')}>
@@ -388,14 +420,23 @@ function BodyTab() {
 
       <Card>
         <SectionTitle>최근 기록</SectionTitle>
-        <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+        {logs.length === 0 && <Empty icon={<IconScale size={28} />}>아침 공복 체중부터 기록해 봐요</Empty>}
+        <ul className="divide-y divide-line text-sm">
           {[...logs].reverse().slice(0, 21).map((l: BodyLog) => (
             <li key={l.id} className="flex items-center gap-2 py-1.5">
               <span className="w-24 shrink-0 text-xs text-slate-400">{formatKDate(l.date)}</span>
               <span className="flex-1 text-xs text-slate-600 dark:text-slate-300">
                 {[l.weight != null && `${l.weight}kg`, l.waist != null && `허리 ${l.waist}`, l.sleep != null && `수면 ${l.sleep}h`, l.rhr != null && `심박 ${l.rhr}`, l.condition != null && `컨디션 ${l.condition}`].filter(Boolean).join(' · ')}
               </span>
-              <button type="button" aria-label="삭제" className="p-1 text-slate-400" onClick={() => confirmAsk('이 날 기록을 삭제할까요?') && void remove('bodyLogs', l.id)}>
+              <button
+                type="button"
+                aria-label="삭제"
+                className="p-1 text-slate-400"
+                onClick={async () => {
+                  await remove('bodyLogs', l.id)
+                  undoToast(`${formatKDate(l.date)} 기록을 지웠어요`, () => restore('bodyLogs', l.id))
+                }}
+              >
                 <IconTrash size={15} />
               </button>
             </li>
@@ -427,6 +468,8 @@ function StrengthTab() {
   const pts = hist.map((h) => ({ date: h.date, value: meta.weighted ? h.added ?? 0 : h.value }))
   const best = pts.length ? Math.max(...pts.map((p) => p.value)) : null
   const latest = pts[pts.length - 1]
+  const [plate, setPlate] = useState<number | null>(null)
+  const barbell = !meta.weighted
 
   return (
     <>
@@ -439,7 +482,7 @@ function StrengthTab() {
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Stat label={`최근 추정 1RM${meta.weighted ? ' (추가 무게)' : ''}`} value={latest ? `${meta.weighted ? '+' : ''}${round1(latest.value)}kg` : '—'} sub={latest ? formatKDate(latest.date) : undefined} />
-        <Stat label="최고" value={best != null ? `${meta.weighted ? '+' : ''}${round1(best)}kg` : '—'} />
+        <Stat icon={<IconTrophy size={14} />} tone="amber" label="최고" value={best != null ? `${meta.weighted ? '+' : ''}${round1(best)}kg` : '—'} />
       </div>
       <Card>
         <SectionTitle right={<Button size="sm" onClick={() => setOpen(true)}>+ 3–5RM 기록</Button>}>추정 1RM 추이</SectionTitle>
@@ -453,7 +496,7 @@ function StrengthTab() {
         {manual.filter((m) => m.lift === lift).length === 0 ? (
           <Empty>측정 주에 3–5RM @RPE 8–9로 재서 기록하세요</Empty>
         ) : (
-          <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+          <ul className="divide-y divide-line text-sm">
             {manual
               .filter((m) => m.lift === lift)
               .sort((a, b) => b.date.localeCompare(a.date))
@@ -467,7 +510,15 @@ function StrengthTab() {
                       {meta.weighted ? `+${m.load}` : m.load}kg × {m.reps} @RPE {m.rpe}
                       <span className="ml-2 text-xs font-semibold text-emerald-600">→ {meta.weighted ? '+' : ''}{round1(v)}kg</span>
                     </span>
-                    <button type="button" aria-label="삭제" className="p-1 text-slate-400" onClick={() => confirmAsk('삭제할까요?') && void remove('strength', m.id)}>
+                    <button
+                      type="button"
+                      aria-label="삭제"
+                      className="p-1 text-slate-400"
+                      onClick={async () => {
+                        await remove('strength', m.id)
+                        undoToast('근력 기록을 지웠어요', () => restore('strength', m.id))
+                      }}
+                    >
                       <IconTrash size={15} />
                     </button>
                   </li>
@@ -476,8 +527,59 @@ function StrengthTab() {
           </ul>
         )}
       </Card>
+      {latest && latest.value > 0 && (
+        <Collapse title={`${meta.label} 훈련 무게표`} right={<span className="text-[11px] text-slate-400">1RM {meta.weighted ? '+' : ''}{round1(latest.value)}kg 기준</span>}>
+          <TrainingTable oneRm={latest.value} weighted={!!meta.weighted} bodyweight={settings.bodyweight} onPick={barbell ? setPlate : undefined} />
+        </Collapse>
+      )}
       <StrengthSheet open={open} onClose={() => setOpen(false)} lift={lift} weighted={!!meta.weighted} bodyweight={settings.bodyweight} />
+      {plate != null && <PlateSheet open onClose={() => setPlate(null)} initial={plate} />}
     </>
+  )
+}
+
+/** 1RM 퍼센트별 무게·반복 (중량 맨몸은 체중 포함 계산 후 추가 무게로) */
+function TrainingTable({ oneRm, weighted, bodyweight, onPick }: { oneRm: number; weighted: boolean; bodyweight: number; onPick?: (kg: number) => void }) {
+  const rows = weighted ? percentTable(oneRm + bodyweight).map((r) => ({ ...r, weight: Math.max(0, Math.round((r.weight - bodyweight) * 2) / 2) })) : percentTable(oneRm)
+  return (
+    <>
+      <div className="grid grid-cols-3 px-1 pb-1 text-[11px] font-semibold text-slate-400">
+        <span>강도</span>
+        <span className="text-center">{weighted ? '추가 무게' : '무게'}</span>
+        <span className="text-right">대략 최대 반복</span>
+      </div>
+      <ul className="divide-y divide-line">
+        {rows.map((r) => (
+          <li key={r.pct}>
+            <button
+              type="button"
+              disabled={!onPick}
+              onClick={() => onPick?.(r.weight)}
+              className="grid w-full grid-cols-3 items-center px-1 py-2 text-left text-sm enabled:active:bg-black/[0.03] dark:enabled:active:bg-white/[0.04]"
+            >
+              <span className="font-semibold text-slate-500">{r.pct}%</span>
+              <span className="text-center font-extrabold tabular-nums">
+                {weighted ? '+' : ''}
+                {r.weight}kg
+              </span>
+              <span className="text-right tabular-nums text-slate-500">{r.reps}회</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+        반복 수는 Epley 공식으로 거꾸로 계산한 '한계까지' 값이에요. 실제 세트는 여기서 RIR만큼 빼서 하세요.{onPick ? ' 줄을 누르면 원판 구성이 나와요.' : ''}
+      </p>
+    </>
+  )
+}
+
+function MiniFigure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-surface-2 px-2 py-2">
+      <div className="text-[11px] font-semibold text-slate-400">{label}</div>
+      <div className="text-[15px] font-extrabold tabular-nums">{value}</div>
+    </div>
   )
 }
 
@@ -534,7 +636,7 @@ function StrengthSheet({ open, onClose, lift, weighted, bodyweight }: { open: bo
         </Field>
       </div>
       {est != null && (
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-center text-sm font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+        <p className="rounded-2xl bg-emerald-500/10 px-3 py-2.5 text-center text-sm font-semibold text-emerald-800 dark:text-emerald-300">
           추정 1RM {weighted ? '+' : ''}
           {round1(est)}kg
         </p>
@@ -544,6 +646,13 @@ function StrengthSheet({ open, onClose, lift, weighted, bodyweight }: { open: bo
 }
 
 // ───────────────── 러닝 ─────────────────
+/** 32.5분 → "32:30" */
+function minText(min: number): string {
+  const m = Math.floor(min)
+  const sec = Math.round((min - m) * 60)
+  return sec ? `${m}:${String(sec).padStart(2, '0')}` : `${m}분`
+}
+
 function RunTab() {
   const runs = useAlive(() => db.runs.orderBy('date').reverse().toArray(), []) ?? []
   const [open, setOpen] = useState(false)
@@ -551,45 +660,70 @@ function RunTab() {
   const today = todayISO()
   const cap = runCap(runs, today)
   const weekKm = runs.filter((r) => r.date > addDays(today, -7)).reduce((a, r) => a + r.distanceKm, 0)
+  const monthKm = runs.filter((r) => r.date > addDays(today, -30)).reduce((a, r) => a + r.distanceKm, 0)
   const fiveK = runs.filter((r) => r.type === '5km 기록').map((r) => ({ date: r.date, value: r.minutes }))
+  const easy = runs.filter((r) => r.distanceKm >= 2 && r.minutes > 0).map((r) => ({ date: r.date, value: r.minutes / r.distanceKm }))
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-2">
-        <Stat label="오늘 러닝 상한" value={cap ? `${round1(cap)}km` : '—'} sub="지난 30일 최장 × 1.1" />
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="오늘 상한" value={cap ? `${round1(cap)}km` : '—'} sub="30일 최장×1.1" />
         <Stat label="최근 7일" value={`${round1(weekKm)}km`} />
+        <Stat label="최근 30일" value={`${round1(monthKm)}km`} />
       </div>
-      <Button className="w-full" onClick={() => { setEdit(undefined); setOpen(true) }}>
-        + 러닝 기록
+      <Button
+        className="w-full"
+        onClick={() => {
+          setEdit(undefined)
+          setOpen(true)
+        }}
+      >
+        <IconPlus size={18} /> 러닝 기록
       </Button>
       {fiveK.length > 0 && (
         <Card>
-          <SectionTitle>5km 기록 (분)</SectionTitle>
-          <LineChart points={fiveK} unit="분" color="#0ea5e9" />
+          <SectionTitle>5km 기록</SectionTitle>
+          <LineChart points={fiveK} color="#0ea5e9" format={minText} />
         </Card>
       )}
-      <Card className="p-0">
+      {easy.length > 1 && (
+        <Card>
+          <SectionTitle right={<span className="text-[11px] text-slate-400">낮을수록 빠름</span>}>페이스 추이 (분/km)</SectionTitle>
+          <LineChart points={easy} color="#6366f1" format={minText} />
+        </Card>
+      )}
+      <Card padded={false} className="overflow-hidden">
         {runs.length === 0 ? (
           <div className="p-4">
-            <Empty>첫 러닝은 30분 이지런으로 기준을 잡아요</Empty>
+            <Empty icon={<IconRun size={28} />}>첫 러닝은 30분 이지런으로 기준을 잡아요</Empty>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          <ul className="divide-y divide-line">
             {runs.map((r) => {
               const c = runCap(runs, r.date, r.id)
               const over = c != null && r.distanceKm > c
               return (
                 <li key={r.id}>
-                  <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => { setEdit(r); setOpen(true) }}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-black/[0.03] dark:active:bg-white/[0.04]"
+                    onClick={() => {
+                      setEdit(r)
+                      setOpen(true)
+                    }}
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+                      <IconRun size={20} />
+                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 text-xs text-slate-400">
                         {formatKDate(r.date)} <Badge tone={r.type === '이지런' ? 'blue' : 'violet'}>{r.type}</Badge>
                         {over && <Badge tone="rose">상한 초과</Badge>}
                       </div>
-                      <div className="mt-0.5 text-sm font-semibold">
-                        {r.distanceKm}km · {r.minutes}분 · {paceText(r.distanceKm, r.minutes)}
+                      <div className="mt-0.5 text-sm font-bold tabular-nums">
+                        {r.distanceKm}km · {minText(r.minutes)} · {paceText(r.distanceKm, r.minutes)}
                       </div>
-                      {(r.hr || r.note) && <div className="text-xs text-slate-500">{[r.hr && `심박 ${r.hr}`, r.rpe && `RPE ${r.rpe}`, r.note].filter(Boolean).join(' · ')}</div>}
+                      {(r.hr || r.rpe || r.note) && <div className="truncate text-xs text-slate-500">{[r.hr && `심박 ${r.hr}`, r.rpe && `RPE ${r.rpe}`, r.note].filter(Boolean).join(' · ')}</div>}
                     </div>
                   </button>
                 </li>
@@ -598,13 +732,7 @@ function RunTab() {
           </ul>
         )}
       </Card>
-      {edit && (
-        <Button variant="danger" className="w-full" onClick={() => confirmAsk('선택한 러닝 기록을 삭제할까요?') && void remove('runs', edit.id).then(() => setEdit(undefined))}>
-          선택한 러닝 삭제 ({formatKDate(edit.date)})
-        </Button>
-      )}
       <RunSheet open={open} onClose={() => setOpen(false)} edit={edit} />
     </>
   )
 }
-

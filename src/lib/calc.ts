@@ -237,6 +237,23 @@ export function timeToMinutes(t?: string): number | null {
   return null
 }
 
+/** 표기된 시간대가 끝나는 시각 (분). '오전'은 정오까지, 정확한 시각은 1시간 반 여유 */
+const WORD_END: Record<string, number> = {
+  오전: 12 * 60,
+  '러닝 전': 9 * 60,
+  저녁: 24 * 60,
+  '헬스 직후': 21 * 60 + 30,
+  '귀가 후': 24 * 60,
+}
+
+export function timeWindowEnd(t?: string): number | null {
+  if (!t) return null
+  const m = t.match(/(\d{1,2}):(\d{2})/)
+  if (m) return Number(m[1]) * 60 + Number(m[2]) + 90
+  for (const [k, v] of Object.entries(WORD_END)) if (t.includes(k)) return v
+  return null
+}
+
 /** "2.5–3.0L", "약 2.0L" → 앞쪽 숫자(L) */
 export function parseLiters(s: string): number | null {
   const m = s.match(/(\d+(?:\.\d+)?)/)

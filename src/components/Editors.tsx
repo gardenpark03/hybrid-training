@@ -24,7 +24,7 @@ export function StringListEditor({ items, onChange, numbered = false, addLabel =
     <div>
       <ol className="space-y-1.5">
         {items.map((it, i) => (
-          <li key={i} className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm dark:bg-slate-950/50">
+          <li key={i} className="flex items-start gap-2 rounded-2xl bg-surface-2 px-3 py-2 text-sm">
             {numbered && <span className="w-5 shrink-0 text-xs font-bold text-emerald-600">{i + 1}</span>}
             <span className="min-w-0 flex-1 leading-relaxed">{it}</span>
             <div className="flex shrink-0 flex-col gap-0.5 text-slate-400">

@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { db, remove, saveDoc, useAlive, useDoc } from '../lib/db'
-import { formatKDate } from '../lib/dates'
+import { db, remove, restore, saveDoc, useAlive, useDoc } from '../lib/db'
+import { addDays, formatKDate, todayISO } from '../lib/dates'
 import type { SkillDef, SkillKey, SkillLog, SkillStage, SkillsDoc } from '../lib/types'
-import { Badge, Button, Card, Collapse, Empty, Page, SectionTitle, confirmAsk, cx, toast } from '../components/ui'
+import { Badge, Button, Card, Collapse, Empty, IconButton, Page, ProgressBar, ProgressRing, SectionTitle, cx, toast, undoToast } from '../components/ui'
 import { LineChart } from '../components/LineChart'
 import { SkillLogSheet } from '../components/Sheets'
-import { IconChevron, IconCheck, IconEdit, IconTrash } from '../components/Icons'
+import { IconChevron, IconCheck, IconEdit, IconPlus, IconTrash } from '../components/Icons'
 import { StringListEditor } from '../components/Editors'
 import { SkillEditSheet } from './SkillEdit'
 
@@ -39,16 +39,10 @@ export default function SkillsPage() {
   const skills = useDoc<SkillsDoc>('skills')
   const logs = useAlive(() => db.skillLogs.toArray(), []) ?? []
   const [logFor, setLogFor] = useState<SkillKey | null>(null)
+  const weekAgo = addDays(todayISO(), -6)
 
   return (
-    <Page title="맨몸 기술">
-      <Collapse title="공통 원칙">
-        <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
-          {skills.principles.map((p, i) => (
-            <li key={i}>{p}</li>
-          ))}
-        </ul>
-      </Collapse>
+    <Page title="맨몸 기술" eyebrow="단계별 진행">
       {skills.skills.map((def) => {
         const curId = skills.current[def.key]
         const idx = Math.max(0, def.stages.findIndex((s) => s.id === curId))
@@ -56,49 +50,67 @@ export default function SkillsPage() {
         const mine = logs.filter((l) => l.skill === def.key)
         const best = stage ? bestOf(mine, stage.id) : null
         const met = criteriaMet(stage, mine)
-        const pct = stage?.target && best ? Math.min(100, (best / stage.target) * 100) : 0
-        const last = mine.sort((a, b) => b.date.localeCompare(a.date))[0]
+        const pct = stage?.target && best ? Math.min(1, best / stage.target) : 0
+        const last = [...mine].sort((a, b) => b.date.localeCompare(a.date))[0]
+        const week = new Set(mine.filter((l) => l.date >= weekAgo).map((l) => l.date)).size
         return (
           <Card key={def.key}>
-            <button type="button" className="flex w-full items-center gap-2 text-left" onClick={() => nav(`/skills/${def.key}`)}>
+            <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => nav(`/skills/${def.key}`)}>
+              <ProgressRing pct={(idx + (met ? 1 : pct * 0.9)) / def.stages.length} size={54} stroke={5} color="#8b5cf6">
+                <div className="text-center leading-none">
+                  <div className="text-[15px] font-black tabular-nums">{idx + 1}</div>
+                  <div className="text-[9px] font-semibold text-slate-400">/{def.stages.length}</div>
+                </div>
+              </ProgressRing>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-lg font-bold">{def.name}</h3>
-                  <Badge tone="violet">
-                    {idx + 1}/{def.stages.length}단계
-                  </Badge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h3 className="text-[17px] font-bold">{def.name}</h3>
                   {met && <Badge tone="green">다음 단계 가능!</Badge>}
                 </div>
-                <div className="mt-0.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">{stage?.name}</div>
-                <div className="text-xs text-slate-500">기준: {stage?.criteria}</div>
+                <div className="mt-0.5 truncate text-sm font-semibold text-violet-600 dark:text-violet-300">{stage?.name}</div>
+                <div className="line-clamp-2 text-xs text-slate-500">기준: {stage?.criteria}</div>
               </div>
-              <IconChevron className="text-slate-300" />
+              <IconChevron className="shrink-0 text-slate-300 dark:text-slate-600" />
             </button>
             <div className="mt-3 flex items-center gap-1">
               {def.stages.map((s, i) => (
-                <div key={s.id} className={cx('h-1.5 flex-1 rounded-full', i < idx ? 'bg-emerald-500' : i === idx ? 'bg-emerald-300 dark:bg-emerald-700' : 'bg-slate-200 dark:bg-slate-800')} />
+                <div key={s.id} className={cx('h-1.5 flex-1 rounded-full', i < idx ? 'bg-violet-500' : i === idx ? 'bg-violet-300 dark:bg-violet-700' : 'bg-slate-900/[0.07] dark:bg-white/[0.08]')} />
               ))}
             </div>
             {stage?.target ? (
               <div className="mt-3">
                 <div className="mb-1 flex justify-between text-xs text-slate-500">
-                  <span>이 단계 최고 {best != null ? `${best}${unitOf(stage)}` : '—'}</span>
-                  <span>목표 {stage.target}{unitOf(stage)}{stage.targetSets ? ` × ${stage.targetSets}세트` : ''}</span>
+                  <span>
+                    이 단계 최고 <b className="text-slate-800 tabular-nums dark:text-slate-100">{best != null ? `${best}${unitOf(stage)}` : '—'}</b>
+                  </span>
+                  <span>
+                    목표 {stage.target}
+                    {unitOf(stage)}
+                    {stage.targetSets ? ` × ${stage.targetSets}세트` : ''}
+                  </span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
-                </div>
+                <ProgressBar pct={pct} color={pct >= 1 ? 'bg-emerald-500' : 'bg-violet-500'} />
               </div>
             ) : null}
             <div className="mt-3 flex items-center gap-2">
-              <span className="flex-1 text-xs text-slate-400">{last ? `마지막 기록 ${formatKDate(last.date)}` : '아직 기록 없음'}</span>
-              <Button size="sm" onClick={() => setLogFor(def.key)}>
-                + 기록
+              <span className="flex-1 text-xs text-slate-400">
+                {last ? `마지막 ${formatKDate(last.date)}` : '아직 기록 없음'}
+                {week > 0 ? ` · 최근 7일 ${week}일` : ''}
+              </span>
+              <Button size="sm" variant="soft" onClick={() => setLogFor(def.key)}>
+                <IconPlus size={16} /> 기록
               </Button>
             </div>
           </Card>
         )
       })}
+      <Collapse title="공통 원칙">
+        <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          {skills.principles.map((p, i) => (
+            <li key={i}>{p}</li>
+          ))}
+        </ul>
+      </Collapse>
       {logFor && <SkillLogSheet open onClose={() => setLogFor(null)} skill={logFor} />}
     </Page>
   )
@@ -143,18 +155,18 @@ export function SkillDetailPage() {
       title={def.name}
       back
       right={
-        <button type="button" aria-label="기술 편집" onClick={() => setEditOpen(true)} className="rounded-full p-2 text-slate-500 active:bg-slate-200 dark:active:bg-slate-800">
-          <IconEdit />
-        </button>
+        <IconButton label="기술 편집" onClick={() => setEditOpen(true)}>
+          <IconEdit size={20} />
+        </IconButton>
       }
     >
       <Card>
-        <p className="text-sm text-slate-600 dark:text-slate-300">{def.schedule}</p>
-        {def.cleanRule && <p className="mt-2 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{def.cleanRule}</p>}
+        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{def.schedule}</p>
+        {def.cleanRule && <p className="mt-2 rounded-2xl bg-surface-2 px-3 py-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">✅ {def.cleanRule}</p>}
       </Card>
 
       {met && curIdx < def.stages.length - 1 && (
-        <Card className="border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40">
+        <Card tone="emerald">
           <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
             '{def.stages[curIdx].name}' 기준을 넘었어요. 다음 단계 '{def.stages[curIdx + 1].name}'로 넘어갈까요? 이전 단계는 워밍업용으로 1–2세트 남겨요.
           </p>
@@ -175,11 +187,11 @@ export function SkillDetailPage() {
               key={s.id}
               onClick={() => setViewStage(s.id)}
               className={cx(
-                'flex cursor-pointer gap-3 rounded-2xl border p-3 transition',
-                s.id === stageId ? 'border-emerald-400 bg-white dark:bg-slate-900' : 'border-slate-200 bg-white/60 dark:border-slate-800 dark:bg-slate-900/50',
+                'flex cursor-pointer gap-3 rounded-[18px] bg-surface p-3 transition active:scale-[0.99]',
+                s.id === stageId ? 'ring-2 ring-violet-500 shadow-[0_8px_24px_-14px_rgb(139_92_246/0.6)]' : 'ring-1 ring-black/[0.04] dark:ring-white/[0.06]',
               )}
             >
-              <div className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold', passed ? 'bg-emerald-500 text-white' : isCur ? 'bg-emerald-100 text-emerald-700 ring-2 ring-emerald-500 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-400 dark:bg-slate-800')}>
+              <div className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold', passed ? 'bg-violet-500 text-white' : isCur ? 'bg-violet-500/12 text-violet-700 ring-2 ring-violet-500 dark:text-violet-300' : 'bg-surface-2 text-slate-400')}>
                 {passed ? <IconCheck size={16} /> : i + 1}
               </div>
               <div className="min-w-0 flex-1">
@@ -211,10 +223,17 @@ export function SkillDetailPage() {
               <LineChart points={chart.R} unit={unitOf(stage)} target={stage.target} decimals={0} />
             </div>
           )}
-          <Button className="mt-3 w-full" onClick={() => { setEditLog(undefined); setLogOpen(true) }}>
-            + 기록 추가
+          <Button
+            className="mt-3 w-full"
+            onClick={() => {
+              setEditLog(undefined)
+              setLogOpen(true)
+            }}
+          >
+            <IconPlus size={18} /> 기록 추가
           </Button>
-          <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+          {stageLogs.length === 0 && <p className="mt-3 text-center text-xs text-slate-400">이 단계 기록이 아직 없어요. 기록 시트의 ⏱ 버튼으로 바로 잴 수 있어요.</p>}
+          <ul className="mt-3 divide-y divide-line">
             {stageLogs.map((l) => (
               <li key={l.id} className="flex items-center gap-2 py-2 text-sm">
                 <button type="button" className="flex-1 text-left" onClick={() => { setEditLog(l); setLogOpen(true) }}>
@@ -232,8 +251,9 @@ export function SkillDetailPage() {
                   type="button"
                   aria-label="삭제"
                   className="p-1.5 text-slate-400"
-                  onClick={() => {
-                    if (confirmAsk('이 기록을 삭제할까요?')) void remove('skillLogs', l.id)
+                  onClick={async () => {
+                    await remove('skillLogs', l.id)
+                    undoToast('기술 기록을 지웠어요', () => restore('skillLogs', l.id))
                   }}
                 >
                   <IconTrash size={16} />

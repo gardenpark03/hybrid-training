@@ -1,11 +1,12 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { db, remove, save, seedIfNeeded, toggleCheck } from './db'
+import { clearSeedUpdate, db, pendingSeedUpdates, remove, restore, save, seedIfNeeded, setMeta, toggleCheck } from './db'
+import { buildCsv, toCsv } from './csv'
 import { importBackup, buildBackup } from './backup'
 import { finishSession, createSession } from './actions'
 import { SEED_ROUTINE } from '../data/routine'
 import { SEED_SKILLS } from '../data/skills'
-import type { BodyLog, RoutineDoc } from './types'
+import type { BodyLog, RoutineDoc, Session } from './types'
 
 beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()))
@@ -66,5 +67,44 @@ describe('로컬 저장소', () => {
     expect(logs[0].value).toBe(8)
     expect(logs[0].stageId).toBe('fl-advtuck')
     expect((await db.checks.get('2026-12-14|block:mon-skill'))?.done).toBe(true)
+  })
+})
+
+describe('되돌리기 · 기본값 버전 · CSV', () => {
+  it('지운 기록을 되살린다', async () => {
+    await save<BodyLog>('bodyLogs', { id: '2026-12-08', date: '2026-12-08', weight: 73, updatedAt: 0 })
+    await remove('bodyLogs', '2026-12-08')
+    await restore('bodyLogs', '2026-12-08')
+    const row = await db.bodyLogs.get('2026-12-08')
+    expect(row?.deleted).toBe(false)
+    expect(row?.weight).toBe(73)
+  })
+
+  it('고친 적 없는 문서는 새 기본값으로 바꾸고, 고친 문서는 알림만', async () => {
+    await seedIfNeeded()
+    const r = (await db.docs.get('routine')) as RoutineDoc
+    await save('docs', { ...r, rules: ['내 규칙'] })
+    await setMeta('seedVersions', { routine: 0, skills: 0, measure: 1, nutrition: 1 })
+    await seedIfNeeded()
+    expect(await pendingSeedUpdates()).toEqual(['routine'])
+    expect(((await db.docs.get('routine')) as RoutineDoc).rules).toEqual(['내 규칙'])
+    expect((await db.docs.get('skills'))?.updatedAt).toBe(1)
+    await clearSeedUpdate('routine')
+    expect(await pendingSeedUpdates()).toEqual([])
+    // 다시 실행해도 같은 알림이 생기지 않음
+    await seedIfNeeded()
+    expect(await pendingSeedUpdates()).toEqual([])
+  })
+
+  it('CSV: 따옴표·쉼표 처리, 완료한 세트만', async () => {
+    expect(toCsv([['a', 'b,c', 'say "hi"', undefined, 3]])).toBe('a,"b,c","say ""hi""",,3')
+    await save<Session>('sessions', {
+      id: 'cs1', updatedAt: 0, date: '2026-12-14', dayKey: 'mon', blockId: 'mon-gym', title: '상체', startedAt: 1, finishedAt: 2,
+      entries: [{ exerciseId: 'mon-bench', name: '바벨 벤치프레스', prescription: '', track: 'weight', sets: [{ weight: 100, reps: 5, rpe: 8, done: true }, { weight: 100, reps: 5, done: false }] }],
+    })
+    const { rows, count } = await buildCsv('sets')
+    expect(count).toBe(1)
+    expect(rows[1]).toEqual(['2026-12-14', '상체', '바벨 벤치프레스', 1, 100, 5, undefined, 8, undefined, undefined])
+    expect((await buildCsv('runs')).count).toBe(0)
   })
 })

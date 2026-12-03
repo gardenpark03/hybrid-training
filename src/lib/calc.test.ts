@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asymmetry, e1rm, longestInLast30, paceText, parseRestSeconds, parseSetCount, runCap, strengthHistory, verdictFor, weakerSide, weekInfo, weeklyWeights, weightAdvice } from './calc'
+import { asymmetry, e1rm, longestInLast30, paceText, parseRestSeconds, parseSetCount, runCap, strengthHistory, timeToMinutes, timeWindowEnd, verdictFor, weakerSide, weekInfo, weeklyWeights, weightAdvice } from './calc'
 import { addDays, dayKeyOf, mondayOf, toISO, fromISO } from './dates'
 import { shouldApplyRemote, toRemote, fromRemote } from './sync'
 import { buildEntries, plannedSets } from './actions'
@@ -152,5 +152,15 @@ describe('세션 만들기', () => {
   it('기본 루틴의 모든 운동 id가 겹치지 않는다', () => {
     const ids = SEED_ROUTINE.days.flatMap((d) => d.blocks.flatMap((b) => [b.id, ...b.exercises.map((e) => e.id)]))
     expect(new Set(ids).size).toBe(ids.length)
+  })
+})
+
+describe('시간대', () => {
+  it('오전은 정오까지, 정확한 시각은 90분 여유', () => {
+    expect(timeWindowEnd('오전')).toBe(12 * 60)
+    expect(timeWindowEnd('18:00')).toBe(19 * 60 + 30)
+    expect(timeWindowEnd('귀가 후')).toBe(24 * 60)
+    expect(timeWindowEnd('언젠가')).toBeNull()
+    expect(timeToMinutes('오전')).toBe(7 * 60)
   })
 })

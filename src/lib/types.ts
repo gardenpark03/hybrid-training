@@ -183,6 +183,8 @@ export interface SetLog {
   rpe?: number
   side?: 'L' | 'R'
   done: boolean
+  /** 체크한 시각 (실제 운동 시간 계산용) */
+  doneAt?: number
 }
 
 export interface SessionEntry {
@@ -199,6 +201,8 @@ export interface SessionEntry {
   optional?: boolean
   sets: SetLog[]
   note?: string
+  /** 이번 기록에서 남긴 메모 (예: 왼쪽 어깨 살짝 불편) */
+  memo?: string
 }
 
 export interface Session extends Syncable {
@@ -210,6 +214,8 @@ export interface Session extends Syncable {
   finishedAt?: number
   entries: SessionEntry[]
   note?: string
+  /** 세션 전체 힘든 정도 (sRPE, 1–10). 훈련 부하 = sRPE × 분 */
+  rpe?: number
 }
 
 // ───────── 체크 (식단·영양제·블록 완료) ─────────

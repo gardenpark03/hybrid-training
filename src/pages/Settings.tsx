@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { SYNC_TABLES, resetDoc, saveDoc, tableOf, useDoc } from '../lib/db'
-import { dayKeyOf, formatKDate, formatTime, mondayOf, todayISO } from '../lib/dates'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { SYNC_TABLES, clearSeedUpdate, db, getMeta, pendingSeedUpdates, resetDoc, saveDoc, tableOf, useDoc } from '../lib/db'
+import { dayKeyOf, formatKDate, formatTime, mondayOf, toISO, todayISO } from '../lib/dates'
 import { weekInfo } from '../lib/calc'
 import { downloadBackup, importBackup } from '../lib/backup'
+import { CSV_LABEL, exportCsv, type CsvKind } from '../lib/csv'
+import { getThemePref, hapticOn, setHapticOn, setSoundOn, setThemePref, soundOn, type ThemePref } from '../lib/prefs'
+import { beep, unlockAudio } from '../lib/sound'
 import { currentUser, getSyncConfig, onSyncState, resetSyncMarks, setSyncConfig, signIn, signOut, signUp, syncNow, type SyncState } from '../lib/sync'
 import type { DocId, SettingsDoc } from '../lib/types'
-import { Badge, Button, Card, Collapse, Field, NumInput, Page, SectionTitle, TextInput, confirmAsk, toast } from '../components/ui'
-import { IconCloud } from '../components/Icons'
+import { Badge, Button, Card, Chip, Collapse, Field, NumInput, Page, Row, SectionTitle, Segmented, TextInput, Toggle, confirmAsk, toast } from '../components/ui'
+import { IconCloud, IconFile, IconPalette, IconSparkle, IconSpeaker, IconVibrate } from '../components/Icons'
 
 export default function SettingsPage() {
   const s = useDoc<SettingsDoc>('settings')
@@ -15,6 +19,7 @@ export default function SettingsPage() {
 
   return (
     <Page title="설정" back>
+      <SeedNotice />
       <Card>
         <SectionTitle right={<Badge tone="green">{wi.label}</Badge>}>프로그램</SectionTitle>
         <div className="space-y-3">
@@ -54,6 +59,7 @@ export default function SettingsPage() {
         </div>
       </Card>
 
+      <DisplayCard />
       <InstallGuide />
       <SyncCard />
       <BackupCard />
@@ -108,8 +114,123 @@ export default function SettingsPage() {
         </Button>
       </Collapse>
 
-      <p className="pt-2 text-center text-xs text-slate-400">하이브리드 루틴 · 기록은 이 폰에 저장돼요 · 버전 {__BUILD_TIME__.slice(0, 16).replace('T', ' ')}</p>
+      <p className="pt-2 text-center text-xs text-slate-400">하이브리드 루틴 · 기록은 이 폰에 저장돼요 · 버전 {toISO(new Date(__BUILD_TIME__))} {formatTime(new Date(__BUILD_TIME__).getTime())}</p>
     </Page>
+  )
+}
+
+const DOC_LABEL: Record<Exclude<DocId, 'settings'>, string> = {
+  routine: '운동 루틴',
+  skills: '맨몸 기술 단계',
+  measure: '측정 항목',
+  nutrition: '식단·영양제',
+}
+
+/** 기본 루틴이 새로 나왔는데 내가 고친 문서라 자동으로 못 바꾼 경우 */
+function SeedNotice() {
+  const ids = useLiveQuery(() => pendingSeedUpdates(), []) ?? []
+  const list = ids.filter((id): id is Exclude<DocId, 'settings'> => id !== 'settings')
+  if (!list.length) return null
+  return (
+    <Card tone="sky">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-white">
+          <IconSparkle size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-bold">새 기본값이 나왔어요</h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">직접 고친 적이 있어서 자동으로 바꾸지 않았어요. 새 기본값을 쓰면 내가 고친 내용은 사라져요 (기록은 그대로).</p>
+        </div>
+      </div>
+      <ul className="mt-3 space-y-2">
+        {list.map((id) => (
+          <li key={id} className="flex items-center gap-2 rounded-2xl bg-white/70 px-3 py-2 dark:bg-white/5">
+            <span className="flex-1 text-sm font-semibold">{DOC_LABEL[id]}</span>
+            <Button size="sm" variant="ghost" onClick={() => void clearSeedUpdate(id)}>
+              그대로 두기
+            </Button>
+            <Button
+              size="sm"
+              onClick={async () => {
+                if (!confirmAsk(`${DOC_LABEL[id]}을(를) 새 기본값으로 바꿀까요? 내가 고친 내용은 사라져요.`)) return
+                await resetDoc(id)
+                toast(`${DOC_LABEL[id]} 새 기본값 적용`)
+              }}
+            >
+              적용
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+function DisplayCard() {
+  const [theme, setTheme] = useState<ThemePref>(getThemePref)
+  const [sound, setSound] = useState(soundOn)
+  const [hap, setHap] = useState(hapticOn)
+  return (
+    <Card>
+      <SectionTitle>화면 · 소리</SectionTitle>
+      <Row
+        icon={<IconPalette size={18} />}
+        title="테마"
+        right={
+          <div className="w-[196px]">
+            <Segmented
+              value={theme}
+              onChange={(v) => {
+                setTheme(v)
+                setThemePref(v)
+              }}
+              options={[
+                { value: 'system', label: '자동' },
+                { value: 'light', label: '라이트' },
+                { value: 'dark', label: '다크' },
+              ]}
+            />
+          </div>
+        }
+      />
+      <div className="divide-y divide-line border-t border-line">
+        <Row
+          icon={<IconSpeaker size={18} />}
+          title="소리"
+          sub="휴식·홀드·인터벌 타이머 알림음"
+          right={
+            <Toggle
+              label="소리"
+              checked={sound}
+              onChange={(v) => {
+                setSound(v)
+                setSoundOn(v)
+                if (v) {
+                  unlockAudio()
+                  beep(1)
+                }
+              }}
+            />
+          }
+        />
+        <Row
+          icon={<IconVibrate size={18} />}
+          title="진동"
+          sub="체크할 때 · 타이머 끝날 때"
+          right={
+            <Toggle
+              label="진동"
+              checked={hap}
+              onChange={(v) => {
+                setHap(v)
+                setHapticOn(v)
+              }}
+            />
+          }
+        />
+      </div>
+      <p className="mt-1 text-[11px] leading-relaxed text-slate-400">아이폰은 무음 모드면 소리가 안 나요. 진동은 iOS 18 이상에서 짧은 탭으로 울려요.</p>
+    </Card>
   )
 }
 
@@ -203,7 +324,7 @@ function SyncCard() {
         </div>
 
         {getSyncConfig() && (
-          <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-950/50">
+          <div className="space-y-2 rounded-2xl bg-surface-2 p-3">
             {user ? (
               <>
                 <p className="text-sm">
@@ -254,10 +375,21 @@ function SyncCard() {
 
 function BackupCard() {
   const fileRef = useRef<HTMLInputElement>(null)
+  const last = useLiveQuery(() => getMeta<number>('lastBackupAt', 0), [])
+  const counts = useLiveQuery(async () => {
+    const n = async (t: 'sessions' | 'runs' | 'skillLogs' | 'bodyLogs' | 'measures') => (await db[t].toArray()).filter((r) => !r.deleted).length
+    return { sessions: await n('sessions'), runs: await n('runs'), skills: await n('skillLogs'), body: await n('bodyLogs'), measure: await n('measures') }
+  }, [])
+  const [busy, setBusy] = useState<CsvKind | null>(null)
   return (
     <Card>
-      <SectionTitle>백업</SectionTitle>
-      <p className="mb-3 text-xs text-slate-500">모든 기록과 루틴·식단을 파일 하나로 저장해요. 아이폰에선 공유 시트에서 '파일에 저장'을 고르세요. 가져오기는 기존 기록과 합쳐요 (같은 항목은 최신이 이김).</p>
+      <SectionTitle right={<span className="text-[11px] text-slate-400">{last ? `마지막 백업 ${formatKDate(toISO(new Date(last)))}` : '아직 백업 안 함'}</span>}>백업</SectionTitle>
+      <p className="mb-3 text-xs leading-relaxed text-slate-500">모든 기록과 루틴·식단을 파일 하나로 저장해요. 아이폰에선 공유 시트에서 '파일에 저장'을 고르세요. 가져오기는 기존 기록과 합쳐요 (같은 항목은 최신이 이김).</p>
+      {counts && (
+        <p className="mb-3 text-xs text-slate-400">
+          운동 {counts.sessions} · 러닝 {counts.runs} · 기술 {counts.skills} · 몸 기록 {counts.body} · 측정 {counts.measure}
+        </p>
+      )}
       <div className="flex gap-2">
         <Button className="flex-1" onClick={() => downloadBackup()}>
           백업 파일 내보내기
@@ -283,6 +415,33 @@ function BackupCard() {
           e.target.value = ''
         }}
       />
+      <div className="mt-4 border-t border-line pt-3">
+        <div className="mb-2 flex items-center gap-1.5 text-sm font-bold">
+          <IconFile size={16} className="text-slate-400" /> 엑셀(CSV)로 내보내기
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(Object.keys(CSV_LABEL) as CsvKind[]).map((k) => (
+            <Chip
+              key={k}
+              onClick={async () => {
+                if (busy) return
+                setBusy(k)
+                try {
+                  const n = await exportCsv(k)
+                  if (n === 0) toast(`${CSV_LABEL[k]} 기록이 아직 없어요`)
+                } catch (err) {
+                  toast(err instanceof Error ? err.message : '내보내기 실패')
+                } finally {
+                  setBusy(null)
+                }
+              }}
+            >
+              {busy === k ? '만드는 중…' : CSV_LABEL[k]}
+            </Chip>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-slate-400">넘버스·엑셀·구글 시트에서 바로 열려요. 그래프를 직접 그리고 싶을 때.</p>
+      </div>
     </Card>
   )
 }

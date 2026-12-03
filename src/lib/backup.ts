@@ -17,18 +17,21 @@ export async function buildBackup(): Promise<BackupFile> {
 export async function downloadBackup(): Promise<void> {
   const data = await buildBackup()
   await setMeta('lastBackupAt', Date.now())
-  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
   const date = data.exportedAt.slice(0, 10)
-  const name = `루틴-백업-${date}.json`
-  const file = new File([blob], name, { type: 'application/json' })
-  // 아이폰: 공유 시트로 파일 앱·에어드롭에 저장
+  await shareFile(new Blob([JSON.stringify(data)], { type: 'application/json' }), `루틴-백업-${date}.json`)
+}
+
+/** 아이폰은 공유 시트(파일 앱·에어드롭), 안 되면 다운로드 */
+export async function shareFile(blob: Blob, name: string): Promise<void> {
+  const file = new File([blob], name, { type: blob.type })
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
   if (nav.canShare?.({ files: [file] })) {
     try {
       await nav.share({ files: [file], title: name })
       return
-    } catch {
-      /* 취소하면 다운로드로 */
+    } catch (e) {
+      // 사용자가 닫은 경우는 그대로 끝
+      if (e instanceof DOMException && e.name === 'AbortError') return
     }
   }
   const url = URL.createObjectURL(blob)

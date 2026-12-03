@@ -3,12 +3,12 @@ import { newId, resetDoc, saveDoc, useDoc } from '../lib/db'
 import { dayKeyOf, todayISO } from '../lib/dates'
 import type { BlockKind, DayKey, LiftKey, PlanBlock, PlanDay, PlanExercise, RoutineDoc, SkillKey, TrackType } from '../lib/types'
 import { DAY_KEYS, DAY_LABEL } from '../lib/types'
-import { Badge, Button, Card, Chip, Collapse, Field, NumInput, Page, SectionTitle, Sheet, TextArea, TextInput, confirmAsk, cx, toast } from '../components/ui'
+import { Button, Card, Chip, Collapse, Field, NumInput, Page, SectionTitle, Sheet, TextArea, TextInput, confirmAsk, cx, toast } from '../components/ui'
 import { StringListEditor, move } from '../components/Editors'
 import { IconDown, IconEdit, IconPlus, IconTrash, IconUp } from '../components/Icons'
+import { KIND, KindTile } from '../components/kind'
 
 const KIND_LABEL: Record<BlockKind, string> = { run: '러닝', skill: '기술 (공원·집)', gym: '헬스장', home: '저녁 집', rest: '휴식' }
-const KIND_TONE: Record<BlockKind, 'blue' | 'violet' | 'green' | 'amber' | 'slate'> = { run: 'blue', skill: 'violet', gym: 'green', home: 'amber', rest: 'slate' }
 const TRACK_LABEL: Record<TrackType, string> = { weight: '무게×횟수', weighted: '추가무게×횟수', bodyweight: '횟수', time: '시간(초)', check: '체크만' }
 const LIFT_LABEL: Record<LiftKey, string> = { bench: '벤치', squat: '스쿼트', deadlift: '데드', ohp: 'OHP', wpu: '중량 풀업', wdip: '중량 딥스' }
 const SKILL_LABEL: Record<SkillKey, string> = { frontlever: '프론트레버', handstand: '핸드스탠드', oap: '한 팔 풀업', planche: '플란체', lsit: 'L-sit' }
@@ -40,12 +40,30 @@ export default function RoutinePage() {
       }
       sub={
         <div className="flex gap-1.5">
-          {DAY_KEYS.map((k) => (
-            <Chip key={k} active={day === k} onClick={() => setDay(k)} className="relative flex-1 px-0">
-              {DAY_LABEL[k]}
-              {k === dayKeyOf(todayISO()) && <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-emerald-500" />}
-            </Chip>
-          ))}
+          {DAY_KEYS.map((k) => {
+            const kinds = [...new Set((routine.days.find((x) => x.key === k)?.blocks ?? []).map((b) => b.kind))]
+            const isToday = k === dayKeyOf(todayISO())
+            return (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={day === k}
+                onClick={() => setDay(k)}
+                className={cx(
+                  'flex flex-1 flex-col items-center gap-1 rounded-2xl py-1.5 text-sm font-bold transition active:scale-95',
+                  day === k ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-900/[0.05] text-slate-600 dark:bg-white/[0.07] dark:text-slate-300',
+                )}
+              >
+                <span className="relative">
+                  {DAY_LABEL[k]}
+                  {isToday && <span className="absolute -top-0.5 -right-2 h-1.5 w-1.5 rounded-full bg-emerald-500" />}
+                </span>
+                <span className="flex h-1.5 gap-0.5">
+                  {kinds.length ? kinds.map((kind) => <span key={kind} className={cx('h-1.5 w-1.5 rounded-full', KIND[kind].dot)} />) : <span className="h-1.5 w-1.5 rounded-full bg-slate-400/40" />}
+                </span>
+              </button>
+            )
+          })}
         </div>
       }
     >
@@ -65,14 +83,15 @@ export default function RoutinePage() {
 
       {d.blocks.map((b, bi) => (
         <Card key={b.id}>
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-3">
+            <KindTile kind={b.kind} size={40} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge tone={KIND_TONE[b.kind]}>{KIND_LABEL[b.kind]}</Badge>
-                {b.time && <span className="text-xs text-slate-400">{b.time}</span>}
+                <span className={cx('text-xs font-bold', KIND[b.kind].text)}>{KIND_LABEL[b.kind]}</span>
+                {b.time && <span className="text-xs text-slate-400">· {b.time}</span>}
                 {b.where && <span className="text-xs text-slate-400">· {b.where}</span>}
               </div>
-              <h3 className="mt-1 font-semibold">{b.title}</h3>
+              <h3 className="mt-0.5 font-bold">{b.title}</h3>
               {b.note && <p className="mt-1 text-xs leading-relaxed text-slate-500">{b.note}</p>}
             </div>
             {editing && (
@@ -93,8 +112,8 @@ export default function RoutinePage() {
           {b.exercises.length > 0 && (
             <ul className="mt-3 space-y-1.5">
               {b.exercises.map((ex, ei) => (
-                <li key={ex.id} className={cx('flex items-start gap-2 rounded-xl px-3 py-2', ex.isWarmup ? 'bg-slate-50/60 dark:bg-slate-950/30' : 'bg-slate-50 dark:bg-slate-950/60')}>
-                  <span className="mt-0.5 w-4 shrink-0 text-center text-[11px] font-bold text-emerald-500">{ex.group ?? ''}</span>
+                <li key={ex.id} className={cx('flex items-start gap-2 rounded-2xl px-3 py-2', ex.isWarmup ? 'bg-surface-2/60' : 'bg-surface-2')}>
+                  <span className={cx('mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md text-[10px] font-black', ex.group ? 'bg-emerald-500 text-white' : '')}>{ex.group ?? ''}</span>
                   <div className="min-w-0 flex-1">
                     <div className={cx('text-sm font-medium', ex.isWarmup && 'text-slate-500')}>{ex.name}</div>
                     <div className="text-xs leading-relaxed text-slate-500">

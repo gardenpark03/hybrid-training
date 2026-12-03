@@ -127,15 +127,58 @@ export function seedDoc(id: DocId): AnyDoc {
 
 const DOC_IDS: DocId[] = ['routine', 'skills', 'measure', 'nutrition', 'settings']
 
+/**
+ * 기본값(seed) 버전. 루틴·식단 기본값을 고쳐서 배포할 때 숫자를 올리면,
+ * 앱에서 한 번도 고치지 않은 문서는 자동으로 새 기본값으로 바뀌고
+ * 고친 문서는 설정 화면에 '새 기본값 있음' 안내가 떠요.
+ */
+export const SEED_VERSION: Record<Exclude<DocId, 'settings'>, number> = {
+  routine: 1,
+  skills: 1,
+  measure: 1,
+  nutrition: 1,
+}
+
 /** 처음 실행 때 기본 루틴·식단 등을 넣기. updatedAt=1 이라 동기화된 데이터가 있으면 그쪽이 이김 */
 export async function seedIfNeeded(): Promise<void> {
+  const versions = await getMeta<Partial<Record<string, number>>>('seedVersions', {})
+  const pending = new Set(await getMeta<string[]>('seedUpdates', []))
   for (const id of DOC_IDS) {
     const existing = await db.docs.get(id)
     if (!existing) {
       const seed = seedDoc(id)
       await db.docs.put({ ...seed, updatedAt: 1 } as AnyDoc)
+      continue
+    }
+    if (id === 'settings') continue
+    const want = SEED_VERSION[id]
+    const have = versions[id] ?? 1
+    if (have < want) {
+      if (existing.updatedAt <= 1) {
+        // 사용자가 고친 적 없는 문서 → 조용히 새 기본값으로
+        await db.docs.put({ ...seedDoc(id), updatedAt: 1 } as AnyDoc)
+      } else {
+        pending.add(id)
+      }
     }
   }
+  const next: Partial<Record<string, number>> = { ...versions }
+  for (const id of DOC_IDS) if (id !== 'settings') next[id] = SEED_VERSION[id]
+  await setMeta('seedVersions', next)
+  await setMeta('seedUpdates', [...pending])
+}
+
+/** 고친 문서인데 새 기본값이 나온 것 (설정에서 안내) */
+export async function pendingSeedUpdates(): Promise<DocId[]> {
+  return getMeta<DocId[]>('seedUpdates', [])
+}
+
+export async function clearSeedUpdate(id: DocId): Promise<void> {
+  const cur = await pendingSeedUpdates()
+  await setMeta(
+    'seedUpdates',
+    cur.filter((x) => x !== id),
+  )
 }
 
 export async function saveDoc<T extends AnyDoc>(doc: T): Promise<T> {
@@ -149,6 +192,16 @@ export async function resetDoc(id: DocId): Promise<void> {
     if (cur) (seed as SettingsDoc).startDate = cur.startDate
   }
   await save('docs', seed)
+  await clearSeedUpdate(id)
+}
+
+/** 지운 기록 되살리기 (되돌리기 버튼) */
+export async function restore(table: SyncTable, id: string): Promise<void> {
+  const t = tableOf(table)
+  const row = await t.get(id)
+  if (!row) return
+  await t.put({ ...row, deleted: false, updatedAt: stamp() })
+  emitChange()
 }
 
 export function useDoc<T extends AnyDoc>(id: T['id']): T {

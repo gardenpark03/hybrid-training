@@ -3,9 +3,9 @@ import { newId, saveDoc, useDoc } from '../lib/db'
 import { dayKeyOf, todayISO } from '../lib/dates'
 import type { DayKey, DayType, NutritionDoc, Supplement, Targets, TimelineItem } from '../lib/types'
 import { DAY_KEYS, DAY_LABEL, DAY_TYPE_LABEL } from '../lib/types'
-import { Badge, Button, Card, Chip, Collapse, Field, NumInput, Page, SectionTitle, Segmented, Sheet, TextArea, TextInput, confirmAsk, toast } from '../components/ui'
+import { Badge, Button, Card, Chip, Collapse, Field, NumInput, Page, SectionTitle, Segmented, Sheet, TextArea, TextInput, cx, toast, undoToast } from '../components/ui'
 import { StringListEditor } from '../components/Editors'
-import { IconEdit, IconPlus, IconTrash } from '../components/Icons'
+import { IconBolt, IconDrop, IconEdit, IconFood, IconPill, IconPlus, IconTrash } from '../components/Icons'
 import { itemsForDay } from './Today'
 
 type Tab = 'day' | 'edit' | 'sup' | 'rule'
@@ -42,61 +42,87 @@ export default function NutritionPage() {
   )
 }
 
+const KIND_STYLE: Record<TimelineItem['kind'], { Icon: typeof IconFood; cls: string }> = {
+  meal: { Icon: IconFood, cls: 'bg-emerald-500 text-white' },
+  supplement: { Icon: IconPill, cls: 'bg-violet-500 text-white' },
+  activity: { Icon: IconBolt, cls: 'bg-amber-500 text-white' },
+  water: { Icon: IconDrop, cls: 'bg-sky-500 text-white' },
+}
+
 function DayView({ n }: { n: NutritionDoc }) {
-  const [day, setDay] = useState<DayKey>(dayKeyOf(todayISO()))
+  const todayKey = dayKeyOf(todayISO())
+  const [day, setDay] = useState<DayKey>(todayKey)
   const dt = n.dayTypeOf[day]
   const items = itemsForDay(n, day)
   const t = n.targets[dt]
   const kcal = items.reduce((a, i) => a + (i.kcal ?? 0), 0)
   const supName = (id: string) => n.supplements.find((s) => s.id === id)?.name ?? id
+  const tiles: { label: string; value: string }[] = [
+    { label: '열량', value: t.kcal },
+    { label: '단백질', value: t.protein },
+    { label: '물', value: t.water },
+    { label: '식이섬유', value: t.fiber },
+    { label: '나트륨', value: t.sodium },
+    { label: '시간표 합계', value: `약 ${kcal.toLocaleString()}kcal` },
+  ]
   return (
     <>
       <div className="flex gap-1.5">
         {DAY_KEYS.map((k) => (
           <Chip key={k} active={day === k} onClick={() => setDay(k)} className="relative flex-1 px-0">
             {DAY_LABEL[k]}
-            {k === dayKeyOf(todayISO()) && <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-emerald-500" />}
+            {k === todayKey && <span className={cx('absolute top-1 right-1.5 h-1.5 w-1.5 rounded-full', day === k ? 'bg-white' : 'bg-emerald-500')} />}
           </Chip>
         ))}
       </div>
       <Card>
-        <SectionTitle right={<Badge tone="green">{DAY_TYPE_LABEL[dt]}</Badge>}>{DAY_LABEL[day]}요일 목표</SectionTitle>
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
-          <dt className="text-slate-500">열량</dt>
-          <dd className="text-right font-semibold">{t.kcal}</dd>
-          <dt className="text-slate-500">단백질</dt>
-          <dd className="text-right font-semibold">{t.protein}</dd>
-          <dt className="text-slate-500">물</dt>
-          <dd className="text-right font-semibold">{t.water}</dd>
-          <dt className="text-slate-500">식이섬유</dt>
-          <dd className="text-right font-semibold">{t.fiber}</dd>
-          <dt className="text-slate-500">나트륨</dt>
-          <dd className="text-right font-semibold">{t.sodium}</dd>
-          <dt className="text-slate-500">시간표 합계</dt>
-          <dd className="text-right font-semibold">약 {kcal.toLocaleString()}kcal</dd>
-        </dl>
-        <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-950/50 dark:text-slate-300">{n.dayNotes[day]}</p>
-      </Card>
-      <Card className="p-0">
-        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-          {items.map((i) => (
-            <li key={i.id} className="flex gap-3 px-4 py-3">
-              <div className="w-14 shrink-0 text-xs font-semibold tabular-nums text-slate-400">{i.time}</div>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold">
-                  {i.title}
-                  {i.kcal ? <span className="ml-1 text-xs font-normal text-slate-400">{i.kcal}kcal</span> : null}
-                </div>
-                {i.detail && <div className="text-xs leading-relaxed text-slate-500">{i.detail}</div>}
-                {i.supplements?.map((s) => (
-                  <div key={s} className="mt-0.5 text-xs text-violet-600 dark:text-violet-300">💊 {supName(s)}</div>
-                ))}
-              </div>
-            </li>
+        <SectionTitle right={<Badge tone="green">{DAY_TYPE_LABEL[dt]}</Badge>}>
+          {DAY_LABEL[day]}요일 목표{day === todayKey ? ' · 오늘' : ''}
+        </SectionTitle>
+        <div className="grid grid-cols-3 gap-1.5">
+          {tiles.map((x) => (
+            <div key={x.label} className="rounded-2xl bg-surface-2 px-2.5 py-2">
+              <div className="text-[10px] font-semibold text-slate-400">{x.label}</div>
+              <div className="text-[13px] leading-snug font-bold">{x.value}</div>
+            </div>
           ))}
-        </ul>
+        </div>
+        {n.dayNotes[day] && <p className="mt-3 rounded-2xl bg-emerald-500/10 px-3 py-2.5 text-xs leading-relaxed text-emerald-900 dark:text-emerald-200">💡 {n.dayNotes[day]}</p>}
       </Card>
-      <p className="px-1 text-xs text-slate-400">오늘 체크는 '오늘' 화면에서 해요.</p>
+      <Card>
+        <SectionTitle>하루 흐름</SectionTitle>
+        <ol className="relative">
+          {items.map((i, idx) => {
+            const k = KIND_STYLE[i.kind] ?? KIND_STYLE.meal
+            return (
+              <li key={i.id} className="relative flex gap-3 pb-4 last:pb-0">
+                {idx < items.length - 1 && <span className="absolute top-8 bottom-0 left-[15px] w-px bg-slate-900/10 dark:bg-white/10" />}
+                <span className={cx('relative z-[1] flex h-8 w-8 shrink-0 items-center justify-center rounded-full', k.cls)}>
+                  <k.Icon size={16} />
+                </span>
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-xs font-bold tabular-nums text-slate-400">{i.time}</span>
+                    <span className="text-sm font-semibold">{i.title}</span>
+                    {i.kcal ? <span className="ml-auto shrink-0 text-[11px] font-semibold text-slate-400">{i.kcal}kcal</span> : null}
+                  </div>
+                  {i.detail && <div className="mt-0.5 text-xs leading-relaxed text-slate-500">{i.detail}</div>}
+                  {i.supplements?.length ? (
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {i.supplements.map((s) => (
+                        <span key={s} className="rounded-full bg-violet-500/10 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
+                          💊 {supName(s)}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      </Card>
+      <p className="px-1 text-xs text-slate-400">오늘 먹은 건 '오늘' 화면에서 체크해요.</p>
     </>
   )
 }
@@ -107,7 +133,7 @@ function EditView({ n, save }: { n: NutritionDoc; save: (p: Partial<NutritionDoc
   const sorted = n.timeline
   return (
     <>
-      <Card className="p-0">
+      <Card padded={false} className="overflow-hidden">
         <div className="flex items-center justify-between px-4 pt-3">
           <h2 className="text-[15px] font-semibold">하루 시간표</h2>
           <Button
@@ -118,10 +144,10 @@ function EditView({ n, save }: { n: NutritionDoc; save: (p: Partial<NutritionDoc
             <IconPlus size={16} /> 추가
           </Button>
         </div>
-        <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
+        <ul className="mt-2 divide-y divide-line">
           {sorted.map((i) => (
             <li key={i.id}>
-              <button type="button" className="flex w-full gap-3 px-4 py-2.5 text-left" onClick={() => setEdit(i)}>
+              <button type="button" className="flex w-full gap-3 px-4 py-2.5 text-left transition active:bg-black/[0.03] dark:active:bg-white/[0.04]" onClick={() => setEdit(i)}>
                 <div className="w-14 shrink-0 text-xs font-semibold text-slate-400">{i.time}</div>
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium">{i.title}</div>
@@ -158,7 +184,7 @@ function EditView({ n, save }: { n: NutritionDoc; save: (p: Partial<NutritionDoc
         <SectionTitle>하루 목표</SectionTitle>
         <div className="space-y-2">
           {(Object.keys(DAY_TYPE_LABEL) as DayType[]).map((t) => (
-            <button key={t} type="button" onClick={() => setTargetType(t)} className="flex w-full items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm dark:bg-slate-950/50">
+            <button key={t} type="button" onClick={() => setTargetType(t)} className="flex w-full items-center gap-2 rounded-2xl bg-surface-2 px-3 py-2.5 text-left text-sm active:scale-[0.99]">
               <span className="flex-1 font-semibold">{DAY_TYPE_LABEL[t]}</span>
               <span className="text-xs text-slate-500">{n.targets[t].kcal} · {n.targets[t].protein}</span>
               <IconEdit size={15} className="text-slate-300" />
@@ -214,7 +240,16 @@ function TimelineSheet({ item, n, onClose, save }: { item: TimelineItem; n: Nutr
       footer={
         <div className="flex gap-2">
           {exists && (
-            <Button variant="danger" onClick={() => { if (confirmAsk('이 항목을 삭제할까요?')) { save({ timeline: n.timeline.filter((t) => t.id !== it.id) }); onClose() } }}>
+            <Button
+              variant="danger"
+              aria-label="이 항목 지우기"
+              onClick={() => {
+                const prev = n.timeline
+                save({ timeline: n.timeline.filter((t) => t.id !== it.id) })
+                onClose()
+                undoToast(`'${it.title || '항목'}'을(를) 지웠어요`, () => save({ timeline: prev }))
+              }}
+            >
               <IconTrash size={18} />
             </Button>
           )}
@@ -331,7 +366,10 @@ function SupView({ n, save }: { n: NutritionDoc; save: (p: Partial<NutritionDoc>
       </Card>
       {n.supplements.map((s) => (
         <Card key={s.id} onClick={() => setEdit(s)}>
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/12 text-violet-600 dark:text-violet-300">
+              <IconPill size={20} />
+            </span>
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{s.name}</div>
               <div className="text-sm text-emerald-700 dark:text-emerald-400">{s.dose}</div>
@@ -369,10 +407,12 @@ function SupSheet({ sup, n, onClose, save }: { sup: Supplement; n: NutritionDoc;
           {exists && (
             <Button
               variant="danger"
+              aria-label="이 영양제 지우기"
               onClick={() => {
-                if (!confirmAsk(`${s.name}을(를) 삭제할까요? 시간표에서도 빠져요.`)) return
+                const prev = { supplements: n.supplements, timeline: n.timeline }
                 save({ supplements: n.supplements.filter((x) => x.id !== s.id), timeline: n.timeline.map((t) => ({ ...t, supplements: t.supplements?.filter((id) => id !== s.id) })) })
                 onClose()
+                undoToast(`${s.name}을(를) 지웠어요 (시간표에서도 빠짐)`, () => save(prev))
               }}
             >
               <IconTrash size={18} />

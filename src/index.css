@@ -1,7 +1,59 @@
 @import "tailwindcss";
 
+/* 다크 모드는 html.dark 클래스로 (설정에서 시스템/라이트/다크 선택) */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+  --animate-sheet-up: sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-fade-in: fade-in 0.2s ease-out;
+  --animate-pop: pop 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+  --animate-toast: toast-in 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* 화면 색 (라이트/다크에서 값만 바뀜) */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+}
+
+:root {
+  --canvas: #f2f4f7;
+  --surface: #ffffff;
+  --surface-2: #f5f7fa;
+  --line: #e5e8ee;
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #05080f;
+  --surface: #0f1523;
+  --surface-2: #161e2f;
+  --line: rgb(255 255 255 / 0.07);
+  color-scheme: dark;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes toast-in {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--rot)); opacity: 0.9; }
 }
 
 html, body, #root {
@@ -9,10 +61,11 @@ html, body, #root {
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+  @apply bg-canvas text-slate-900 antialiased dark:text-slate-100;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
   word-break: keep-all;
+  -webkit-text-size-adjust: 100%;
 }
 
 input, textarea, select, button {
@@ -24,5 +77,43 @@ input, textarea, select {
   font-size: 16px;
 }
 
+button {
+  touch-action: manipulation;
+}
+
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
+
+/* 홈 화면 앱: 상태바 글자가 흰색이라 라이트 모드에서도 보이게 상단에 어두운 띠 */
+.statusbar-band {
+  display: none;
+}
+@media (display-mode: standalone) {
+  .statusbar-band {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(safe-area-inset-top);
+    background: #0b1220;
+    z-index: 90;
+    pointer-events: none;
+  }
+}
+
+.confetti-piece {
+  position: fixed;
+  top: -12px;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  z-index: 100;
+  pointer-events: none;
+  animation: confetti-fall var(--dur) cubic-bezier(0.25, 0.6, 0.4, 1) forwards;
+}
+
+/* 숫자 키패드 입력칸의 기본 화살표 숨김 */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
