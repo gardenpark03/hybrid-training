@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getMeta, saveDoc, setMeta, useDoc } from '../lib/db'
-import { addDays, dayKeyOf, formatKDate, mondayOf, todayISO } from '../lib/dates'
+import { addDays, diffDays, formatKDate, formatShort, mondayOf, startDateOptions, todayISO } from '../lib/dates'
+import { getSyncConfig } from '../lib/sync'
 import type { SettingsDoc } from '../lib/types'
-import { Button, Chip, Field, NumInput, Sheet } from './ui'
+import { Button, Chip, Field, NumInput, Sheet, TextInput } from './ui'
 
 /** 처음 실행할 때 한 번: 시작일·체중 정하고 설치 안내 */
 export function Onboarding() {
@@ -11,6 +12,8 @@ export function Onboarding() {
   const settings = useDoc<SettingsDoc>('settings')
   const [start, setStart] = useState<string>(settings.startDate)
   const [bw, setBw] = useState<number | undefined>(settings.bodyweight)
+  /** 주 중간 날짜를 골라 월요일로 맞춘 경우, 원래 고른 날짜 */
+  const [snapped, setSnapped] = useState<string | null>(null)
 
   useEffect(() => {
     void getMeta<boolean>('onboarded', false).then((v) => setOpen(!v))
@@ -18,15 +21,19 @@ export function Onboarding() {
   useEffect(() => {
     setStart(settings.startDate)
     setBw(settings.bodyweight)
+    setSnapped(null)
   }, [settings.startDate, settings.bodyweight])
 
   const today = todayISO()
-  const thisMon = mondayOf(today)
-  const options = [
-    { label: dayKeyOf(today) === 'mon' ? '오늘부터' : '이번 주부터', value: thisMon },
-    { label: '다음 주부터', value: addDays(thisMon, 7) },
-    { label: '2주 뒤부터', value: addDays(thisMon, 14) },
-  ]
+  const options = startDateOptions(today)
+  const daysUntil = diffDays(start, today)
+
+  function pickDate(v: string) {
+    if (!v) return
+    const mon = mondayOf(v)
+    setStart(mon)
+    setSnapped(mon !== v ? v : null)
+  }
   const standalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone)
 
   async function done() {
@@ -57,16 +64,37 @@ export function Onboarding() {
       body: (
         <div className="space-y-4">
           <p className="text-sm text-slate-600 dark:text-slate-300">첫 주는 <b>측정 주</b>예요. 기준값을 재고, 그다음 주부터 1주차 루틴이 시작돼요.</p>
-          <Field label="측정 주 시작 (월요일)">
+          <Field label="측정 주 시작">
             <div className="flex flex-wrap gap-1.5">
               {options.map((o) => (
-                <Chip key={o.value} active={start === o.value} onClick={() => setStart(o.value)}>
-                  {o.label}
+                <Chip
+                  key={o.value}
+                  active={start === o.value}
+                  onClick={() => {
+                    setStart(o.value)
+                    setSnapped(null)
+                  }}
+                >
+                  {o.label} <span className="opacity-60">· {formatShort(o.value)}</span>
                 </Chip>
               ))}
             </div>
           </Field>
-          <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-800 dark:bg-violet-950/40 dark:text-violet-200">측정 주: {formatKDate(start, true)} 시작</p>
+          <Field
+            label="다른 날짜 고르기"
+            hint={snapped ? `고른 날이 주 중간이라 그 주 월요일로 맞췄어요 (${formatShort(snapped)} → ${formatShort(start)})` : '내년처럼 먼 날짜도 돼요. 고른 날이 있는 주의 월요일부터 시작해요.'}
+          >
+            <TextInput type="date" value={start} onChange={(e) => pickDate(e.target.value)} />
+          </Field>
+          <div className="rounded-xl bg-violet-500/10 px-3 py-2.5 text-sm text-violet-800 dark:text-violet-200">
+            <div>
+              측정 주 <b>{formatKDate(start, true)}</b> 시작
+            </div>
+            <div className="mt-0.5 text-xs opacity-80">
+              1주차 루틴은 {formatKDate(addDays(start, 7))}부터{daysUntil > 0 ? ` · 시작까지 ${daysUntil}일` : ''}
+            </div>
+          </div>
+          <p className="text-xs text-slate-400">아직 정확히 몰라도 괜찮아요. 설정 → 측정 주 시작일에서 언제든 바꿀 수 있어요.</p>
           <Field label="지금 체중 (kg)" hint="중량 풀업·딥스의 추정 1RM 계산에 써요">
             <NumInput value={bw} onChange={setBw} />
           </Field>
@@ -76,7 +104,9 @@ export function Onboarding() {
     {
       title: standalone ? '준비 완료! 💪' : '홈 화면에 추가하세요 📲',
       body: standalone ? (
-        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">홈 화면 앱으로 실행 중이에요. 기록은 이 폰에 저장되고, 설정에서 백업하거나 클라우드 동기화를 켤 수 있어요.</p>
+        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          홈 화면 앱으로 실행 중이에요. {getSyncConfig() ? '기록은 이 폰에 저장되고 동기화 서버에도 자동으로 올라가요.' : '기록은 이 폰에 저장되고, 설정에서 백업할 수 있어요.'}
+        </p>
       ) : (
         <div className="space-y-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
           <ol className="list-decimal space-y-1.5 pl-5">

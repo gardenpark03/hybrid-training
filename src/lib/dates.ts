@@ -50,6 +50,32 @@ export function formatKDate(iso: string, withYear = false): string {
   return withYear ? `${d.getFullYear()}년 ${base}` : base
 }
 
+/** 그날이 월요일이면 그날, 아니면 다음 월요일 */
+export function nextMondayFrom(iso: string): string {
+  const mon = mondayOf(iso)
+  return mon === iso ? iso : addDays(mon, 7)
+}
+
+/** 시작일 빠른 선택지 (모두 월요일). 마지막은 2주 뒤보다 늦은 가장 가까운 '○월 첫 주' */
+export function startDateOptions(today: string): { label: string; value: string }[] {
+  const thisMon = mondayOf(today)
+  const twoWeeks = addDays(thisMon, 14)
+  const d = fromISO(today)
+  let first = new Date(d.getFullYear(), d.getMonth() + 1, 1)
+  let month = nextMondayFrom(toISO(first))
+  while (month <= twoWeeks) {
+    first = new Date(first.getFullYear(), first.getMonth() + 1, 1)
+    month = nextMondayFrom(toISO(first))
+  }
+  const year = first.getFullYear() > d.getFullYear() ? '내년 ' : ''
+  return [
+    { label: thisMon === today ? '오늘부터' : '이번 주부터', value: thisMon },
+    { label: '다음 주부터', value: addDays(thisMon, 7) },
+    { label: '2주 뒤부터', value: twoWeeks },
+    { label: `${year}${first.getMonth() + 1}월 첫 주`, value: month },
+  ]
+}
+
 export function formatShort(iso: string): string {
   const d = fromISO(iso)
   return `${d.getMonth() + 1}/${d.getDate()}`
