@@ -154,7 +154,27 @@ function setState(s: SyncState): SyncState {
 }
 
 const CHUNK = 200
+const CHUNK_BYTES = 400_000
 const PAGE = 1000
+
+/** 한 번에 보낼 묶음: 최대 200행, 대략 400KB까지 (기록이 많이 쌓여도 요청이 너무 커지지 않게) */
+export function batchRows<T>(items: T[], maxRows = CHUNK, maxBytes = CHUNK_BYTES): T[][] {
+  const out: T[][] = []
+  let cur: T[] = []
+  let size = 0
+  for (const it of items) {
+    const n = JSON.stringify(it).length
+    if (cur.length && (cur.length >= maxRows || size + n > maxBytes)) {
+      out.push(cur)
+      cur = []
+      size = 0
+    }
+    cur.push(it)
+    size += n
+  }
+  if (cur.length) out.push(cur)
+  return out
+}
 
 async function doSync(): Promise<SyncState> {
   const cfg = getSyncConfig()
@@ -171,8 +191,7 @@ async function doSync(): Promise<SyncState> {
   let pushed = 0
   for (const name of SYNC_TABLES) {
     const rows = await tableOf(name).where('updatedAt').above(lastPush).toArray()
-    for (let i = 0; i < rows.length; i += CHUNK) {
-      const items = rows.slice(i, i + CHUNK).map((r) => toRemote(name, r))
+    for (const items of batchRows(rows.map((r) => toRemote(name, r)))) {
       pushed += await rpc<number>(cfg, 'sync_push', { code: cfg.code, items })
     }
   }

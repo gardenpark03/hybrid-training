@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, remove, save, seedIfNeeded } from './db'
-import { buildSyncConfig, normalizeCode, resetSyncMarks, serverTimeMs, setSyncEnabled, setSyncServer, syncErrorText, syncNow, type RemoteRow } from './sync'
+import { batchRows, buildSyncConfig, normalizeCode, resetSyncMarks, serverTimeMs, setSyncEnabled, setSyncServer, syncErrorText, syncNow, type RemoteRow } from './sync'
 import type { BodyLog, RunLog } from './types'
 
 const CODE = 'TESTCODE0123456789ABCDEF'
@@ -79,6 +79,12 @@ describe('동기화 설정', () => {
     expect(serverTimeMs('2026-12-04T01:12:17.894743+00:00')).toBe(Date.UTC(2026, 11, 4, 1, 12, 17, 894))
     expect(serverTimeMs('2026-12-04T01:12:17+00:00')).toBe(Date.UTC(2026, 11, 4, 1, 12, 17))
     expect(serverTimeMs('엉망')).toBe(0)
+  })
+  it('보내는 묶음은 행 수와 크기 둘 다 제한', () => {
+    expect(batchRows(Array.from({ length: 450 }, (_, i) => i)).map((b) => b.length)).toEqual([200, 200, 50])
+    const big = Array.from({ length: 5 }, () => 'x'.repeat(300_000))
+    expect(batchRows(big).map((b) => b.length)).toEqual([1, 1, 1, 1, 1])
+    expect(batchRows([])).toEqual([])
   })
   it('오류 문구', () => {
     expect(syncErrorText(new TypeError('Load failed'))).toContain('인터넷')
