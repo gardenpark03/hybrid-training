@@ -8,13 +8,15 @@ import { createSession, saveBody } from '../lib/actions'
 import { getSyncConfig } from '../lib/sync'
 import { indexChecks, itemsForDate, readiness, streakWeeks, weekProgress } from '../lib/stats'
 import { measureDayOf } from '../data/measure'
-import type { BodyLog, MeasureDoc, MeasureEntry, MeasureItem, NutritionDoc, PlanBlock, RoutineDoc, SettingsDoc, SkillKey, SkillsDoc, TimelineItem } from '../lib/types'
+import type { BodyLog, MeasureDoc, MeasureEntry, MeasureItem, NutritionDoc, PlanBlock, PlanExercise, RoutineDoc, SettingsDoc, SkillKey, SkillsDoc, TimelineItem } from '../lib/types'
 import { DAY_LABEL, DAY_TYPE_LABEL } from '../lib/types'
 import { Badge, Button, Card, Check, IconButton, NumInput, Page, ProgressBar, ProgressRing, SectionHeader, Sheet, cx, toast } from '../components/ui'
-import { IconBars, IconBed, IconCalc, IconChevron, IconDrop, IconDumbbell, IconFlame, IconFood, IconGear, IconGymnast, IconHeart, IconNote, IconPill, IconPlay, IconRun, IconScale, IconStopwatch } from '../components/Icons'
+import { IconBars, IconBed, IconCalc, IconChevron, IconDrop, IconDumbbell, IconFlame, IconFood, IconGear, IconGymnast, IconHeart, IconInfo, IconNote, IconPill, IconPlay, IconRun, IconScale, IconStopwatch } from '../components/Icons'
 import { KIND, KindTile } from '../components/kind'
 import { RunSheet, SkillLogSheet } from '../components/Sheets'
 import { MeasureSheet } from './Measure'
+import { GuideButton, GuideSheet, type GuideTarget } from '../components/Guide'
+import { hasGuide } from '../lib/guide'
 
 export function itemsForDay(n: NutritionDoc, dayKey: string): TimelineItem[] {
   // 요일 키로 날짜를 하나 골라 같은 규칙으로 거름
@@ -86,6 +88,7 @@ export default function TodayPage() {
   const [skillOpen, setSkillOpen] = useState<SkillKey | null>(null)
   const [skillPick, setSkillPick] = useState(false)
   const [measureItem, setMeasureItem] = useState<MeasureItem | null>(null)
+  const [guide, setGuide] = useState<GuideTarget | null>(null)
   const [foodAll, setFoodAll] = useState(() => localStorage.getItem('food-all') === '1')
 
   useEffect(() => {
@@ -395,6 +398,7 @@ export default function TodayPage() {
           onToggleEx={(exId) => toggleHomeEx(b, exId)}
           onSkill={(k) => setSkillOpen(k)}
           onStart={() => startBlock(b)}
+          onGuide={setGuide}
         />
       ))}
 
@@ -487,6 +491,7 @@ export default function TodayPage() {
         }}
       />
       {measureItem && <MeasureSheet item={measureItem} entries={measures.filter((m) => m.itemId === measureItem.id)} onClose={() => setMeasureItem(null)} />}
+      {guide && <GuideSheet ex={guide} onClose={() => setGuide(null)} />}
     </Page>
   )
 }
@@ -566,6 +571,7 @@ function BlockCard({
   onToggleEx,
   onSkill,
   onStart,
+  onGuide,
 }: {
   block: PlanBlock
   done: boolean
@@ -577,6 +583,7 @@ function BlockCard({
   onToggleEx: (exId: string) => void
   onSkill: (k: SkillKey) => void
   onStart: () => void
+  onGuide: (ex: PlanExercise) => void
 }) {
   const K = KIND[b.kind]
   const loggable = b.exercises.some((e) => e.track !== 'check')
@@ -620,6 +627,7 @@ function BlockCard({
                     <div className={cx('text-sm font-semibold', on && 'text-slate-400 line-through')}>{ex.name}</div>
                     <div className="text-xs text-slate-500">{ex.prescription}</div>
                   </div>
+                  {hasGuide(ex) && <GuideButton onClick={() => onGuide(ex)} className="-my-1" />}
                   {ex.skill && (
                     <Button
                       size="sm"
@@ -643,19 +651,32 @@ function BlockCard({
             {work.map((ex) => {
               const rx = ex.prescription.split(',')[0]
               const long = rx.length > 14
-              return (
-                <li key={ex.id} className="flex items-baseline gap-2 text-sm">
+              const canGuide = hasGuide(ex)
+              const row = (
+                <>
                   <span className={cx('w-4 shrink-0 text-center text-[11px] font-black', K.text)}>{ex.group ?? '•'}</span>
                   {long ? (
-                    <div className="min-w-0 flex-1">
-                      <div className={cx('truncate', ex.optional && 'text-slate-400')}>{ex.name}</div>
-                      <div className="text-xs leading-snug text-slate-500">{rx}</div>
-                    </div>
+                    <span className="min-w-0 flex-1">
+                      <span className={cx('block truncate', ex.optional && 'text-slate-400')}>{ex.name}</span>
+                      <span className="block text-xs leading-snug text-slate-500">{rx}</span>
+                    </span>
                   ) : (
                     <>
                       <span className={cx('min-w-0 flex-1 truncate', ex.optional && 'text-slate-400')}>{ex.name}</span>
                       <span className="shrink-0 text-right text-xs tabular-nums text-slate-500">{rx}</span>
                     </>
+                  )}
+                  {canGuide && <IconInfo size={14} className="shrink-0 self-center text-slate-300 dark:text-slate-600" />}
+                </>
+              )
+              return (
+                <li key={ex.id}>
+                  {canGuide ? (
+                    <button type="button" onClick={() => onGuide(ex)} aria-label={`${ex.name} 자세·설명 보기`} className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-baseline gap-2 rounded-xl px-1.5 py-0.5 text-left text-sm transition active:bg-slate-900/[0.05] dark:active:bg-white/[0.06]">
+                      {row}
+                    </button>
+                  ) : (
+                    <div className="flex items-baseline gap-2 text-sm">{row}</div>
                   )}
                 </li>
               )

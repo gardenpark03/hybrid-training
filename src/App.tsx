@@ -29,6 +29,7 @@ const SkillDetailPage = lazy(() => loaders.skills().then((m) => ({ default: m.Sk
 const NutritionPage = lazy(loaders.nutrition)
 const SettingsPage = lazy(loaders.settings)
 const ToolsPage = lazy(loaders.tools)
+const FigureGallery = import.meta.env.DEV ? lazy(() => import('./dev/FigureGallery')) : null
 
 const TABS = [
   { to: '/', label: '오늘', Icon: IconHome, end: true },
@@ -141,6 +142,7 @@ export default function App() {
             <Route path="/nutrition" element={<NutritionPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/tools" element={<ToolsPage />} />
+            {FigureGallery && <Route path="/dev/figures" element={<FigureGallery />} />}
             <Route path="*" element={<TodayPage />} />
           </Routes>
         </Suspense>

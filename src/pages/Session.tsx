@@ -18,6 +18,8 @@ import { IconDown, IconMore, IconNote, IconPlus, IconSparkle, IconStopwatch, Ico
 import { useRestTimer } from '../components/RestTimer'
 import { HoldTimer } from '../components/Timers'
 import { PlateSheet, PlateSummary } from '../components/Plates'
+import { GuideButton, GuideSheet } from '../components/Guide'
+import { hasGuide } from '../lib/guide'
 
 const TRACK_LABEL: Record<TrackType, string> = {
   weight: '무게 × 횟수',
@@ -443,6 +445,9 @@ function EntryCard({
   const [plates, setPlates] = useState<number | null>(null)
   const [hold, setHold] = useState<number | null>(null)
   const [showWarm, setShowWarm] = useState(false)
+  const [guide, setGuide] = useState(false)
+  // 이름이 바뀔 때만 다시 찾음 (세트 입력마다 찾지 않게)
+  const canGuide = useMemo(() => hasGuide({ name: e.name, prescription: e.prescription, isWarmup: e.isWarmup }), [e.name, e.prescription, e.isWarmup])
   const allDone = e.sets.length > 0 && e.sets.every((x) => x.done)
   // 다 끝낸 운동은 접고, 지금 할 운동은 펼침
   const prevDone = useRef(allDone)
@@ -523,7 +528,9 @@ function EntryCard({
             <div className={cx('font-bold', allDone && 'line-through')}>{e.name}</div>
             <div className="text-sm leading-relaxed text-slate-500">{e.prescription}</div>
           </div>
+          {canGuide && <GuideButton onClick={() => setGuide(true)} className="-mr-1.5 -mt-1 h-9 w-9" />}
         </div>
+        {guide && <GuideSheet ex={e} onClose={() => setGuide(false)} />}
       </Card>
     )
   }
@@ -545,6 +552,7 @@ function EntryCard({
             </div>
           </div>
         </button>
+        {canGuide && <GuideButton onClick={() => setGuide(true)} className="-mt-1 h-9 w-9" />}
         <span className={cx('mt-0.5 rounded-full px-2 py-0.5 text-xs font-extrabold tabular-nums', allDone ? 'bg-emerald-500 text-white' : 'bg-slate-900/[0.06] text-slate-600 dark:bg-white/[0.08] dark:text-slate-300')}>
           {e.sets.filter((x) => x.done).length}/{e.sets.length}
         </span>
@@ -724,6 +732,7 @@ function EntryCard({
         }}
       />
       {plates != null && <PlateSheet open onClose={() => setPlates(null)} initial={plates} />}
+      {guide && <GuideSheet ex={e} onClose={() => setGuide(false)} />}
       {hold != null && (
         <HoldTimer
           open

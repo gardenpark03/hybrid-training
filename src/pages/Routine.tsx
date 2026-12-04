@@ -5,7 +5,9 @@ import type { BlockKind, DayKey, LiftKey, PlanBlock, PlanDay, PlanExercise, Rout
 import { DAY_KEYS, DAY_LABEL } from '../lib/types'
 import { Button, Card, Chip, Collapse, Field, NumInput, Page, SectionTitle, Sheet, TextArea, TextInput, confirmAsk, cx, toast } from '../components/ui'
 import { StringListEditor, move } from '../components/Editors'
-import { IconDown, IconEdit, IconPlus, IconTrash, IconUp } from '../components/Icons'
+import { IconChevron, IconDown, IconEdit, IconInfo, IconPlus, IconTrash, IconUp } from '../components/Icons'
+import { GuideSheet, type GuideTarget } from '../components/Guide'
+import { hasGuide } from '../lib/guide'
 import { KIND, KindTile } from '../components/kind'
 
 const KIND_LABEL: Record<BlockKind, string> = { run: '러닝', skill: '기술 (공원·집)', gym: '헬스장', home: '저녁 집', rest: '휴식' }
@@ -20,6 +22,7 @@ export default function RoutinePage() {
   const [exEdit, setExEdit] = useState<{ blockId: string; ex: PlanExercise; isNew: boolean } | null>(null)
   const [blockEdit, setBlockEdit] = useState<{ block: PlanBlock; isNew: boolean } | null>(null)
   const [dayEdit, setDayEdit] = useState(false)
+  const [guide, setGuide] = useState<GuideTarget | null>(null)
   const d = routine.days.find((x) => x.key === day)!
 
   function saveDay(nd: PlanDay) {
@@ -72,6 +75,11 @@ export default function RoutinePage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-bold">{DAY_LABEL[day]} · {d.title}</h2>
             <p className="text-sm text-slate-500">{d.summary}</p>
+            {!editing && d.blocks.some((b) => b.exercises.some(hasGuide)) && (
+              <p className="mt-2 flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <IconInfo size={14} /> 종목을 누르면 움직이는 그림과 자세 꿀팁이 나와요
+              </p>
+            )}
           </div>
           {editing && (
             <Button size="sm" variant="soft" onClick={() => setDayEdit(true)}>
@@ -111,17 +119,37 @@ export default function RoutinePage() {
 
           {b.exercises.length > 0 && (
             <ul className="mt-3 space-y-1.5">
-              {b.exercises.map((ex, ei) => (
-                <li key={ex.id} className={cx('flex items-start gap-2 rounded-2xl px-3 py-2', ex.isWarmup ? 'bg-surface-2/60' : 'bg-surface-2')}>
-                  <span className={cx('mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md text-[10px] font-black', ex.group ? 'bg-emerald-500 text-white' : '')}>{ex.group ?? ''}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className={cx('text-sm font-medium', ex.isWarmup && 'text-slate-500')}>{ex.name}</div>
-                    <div className="text-xs leading-relaxed text-slate-500">
-                      {ex.prescription}
-                      {ex.rest ? ` · 휴식 ${ex.rest}` : ''}
-                    </div>
-                    {ex.note && <div className="text-xs text-amber-600 dark:text-amber-400">{ex.note}</div>}
-                  </div>
+              {b.exercises.map((ex, ei) => {
+                const row = (
+                  <>
+                    <span className={cx('mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md text-[10px] font-black', ex.group ? 'bg-emerald-500 text-white' : '')}>{ex.group ?? ''}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className={cx('block text-sm font-medium', ex.isWarmup && 'text-slate-500')}>{ex.name}</span>
+                      <span className="block text-xs leading-relaxed text-slate-500">
+                        {ex.prescription}
+                        {ex.rest ? ` · 휴식 ${ex.rest}` : ''}
+                      </span>
+                      {ex.note && <span className="block text-xs text-amber-600 dark:text-amber-400">{ex.note}</span>}
+                    </span>
+                  </>
+                )
+                const bg = ex.isWarmup ? 'bg-surface-2/60' : 'bg-surface-2'
+                if (!editing && hasGuide(ex))
+                  return (
+                    <li key={ex.id}>
+                      <button
+                        type="button"
+                        onClick={() => setGuide(ex)}
+                        className={cx('flex w-full items-start gap-2 rounded-2xl px-3 py-2 text-left transition active:scale-[0.99] active:brightness-95', bg)}
+                      >
+                        {row}
+                        <IconChevron size={16} className="shrink-0 self-center text-slate-400/70" />
+                      </button>
+                    </li>
+                  )
+                return (
+                <li key={ex.id} className={cx('flex items-start gap-2 rounded-2xl px-3 py-2', bg)}>
+                  {row}
                   {editing && (
                     <div className="flex shrink-0 flex-col text-slate-400">
                       <button type="button" aria-label="위로" className="p-0.5" onClick={() => saveBlock({ ...b, exercises: move(b.exercises, ei, -1) })}>
@@ -136,7 +164,8 @@ export default function RoutinePage() {
                     </div>
                   )}
                 </li>
-              ))}
+                )
+              })}
             </ul>
           )}
           {editing && (
@@ -222,6 +251,7 @@ export default function RoutinePage() {
         />
       )}
       {dayEdit && <DaySheet day={d} onClose={() => setDayEdit(false)} onSave={(nd) => { saveDay(nd); setDayEdit(false) }} />}
+      {guide && <GuideSheet ex={guide} onClose={() => setGuide(null)} />}
     </Page>
   )
 }
