@@ -92,7 +92,7 @@ export default function SettingsPage() {
       </Collapse>
 
       <Collapse title="모든 기록 지우기">
-        <p className="mb-3 text-sm text-slate-500">운동·측정·체중·러닝·기술 기록을 이 폰에서 모두 지워요. 동기화를 켜 둔 경우 서버에서도 지워져요. 먼저 백업하세요.</p>
+        <p className="mb-3 text-sm text-slate-500">운동·측정·체중·러닝·기술 기록을 모두 지워요. 동기화가 켜져 있으면 서버와 다른 기기에서도 지워져요. 먼저 백업하세요.</p>
         <Button
           variant="danger"
           className="w-full"
@@ -104,7 +104,7 @@ export default function SettingsPage() {
               if (name === 'docs') continue
               const t = tableOf(name)
               const rows = await t.toArray()
-              await t.bulkPut(rows.map((r, i) => ({ ...r, deleted: true, updatedAt: stamp + i })))
+              await t.bulkPut(rows.map((r, i) => ({ ...r, deleted: true, updatedAt: Math.max(stamp + i, r.updatedAt + 1) })))
             }
             toast('기록을 지웠어요')
             void syncNow()
@@ -114,7 +114,7 @@ export default function SettingsPage() {
         </Button>
       </Collapse>
 
-      <p className="pt-2 text-center text-xs text-slate-400">하이브리드 루틴 · 기록은 이 폰에 저장돼요 · 버전 {toISO(new Date(__BUILD_TIME__))} {formatTime(new Date(__BUILD_TIME__).getTime())}</p>
+      <p className="pt-2 text-center text-xs text-slate-400">하이브리드 루틴 · {getSyncConfig() ? '기록은 이 폰과 동기화 서버에 저장돼요' : '기록은 이 폰에 저장돼요'} · 버전 {toISO(new Date(__BUILD_TIME__))} {formatTime(new Date(__BUILD_TIME__).getTime())}</p>
     </Page>
   )
 }
