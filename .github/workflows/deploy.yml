@@ -26,6 +26,11 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # 동기화 서버 (저장소 Settings → Variables). 공개용 publishable 키만 넣을 것
+          VITE_SYNC_URL: ${{ vars.SYNC_URL }}
+          VITE_SYNC_KEY: ${{ vars.SYNC_KEY }}
+          VITE_SYNC_CODE: ${{ vars.SYNC_CODE }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

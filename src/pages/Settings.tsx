@@ -7,7 +7,7 @@ import { downloadBackup, importBackup } from '../lib/backup'
 import { CSV_LABEL, exportCsv, type CsvKind } from '../lib/csv'
 import { getThemePref, hapticOn, setHapticOn, setSoundOn, setThemePref, soundOn, type ThemePref } from '../lib/prefs'
 import { beep, unlockAudio } from '../lib/sound'
-import { currentUser, getSyncConfig, onSyncState, resetSyncMarks, setSyncConfig, signIn, signOut, signUp, syncNow, type SyncState } from '../lib/sync'
+import { getSyncConfig, onSyncState, resetSyncMarks, setSyncEnabled, syncAvailable, syncNow, type SyncState } from '../lib/sync'
 import type { DocId, SettingsDoc } from '../lib/types'
 import { Badge, Button, Card, Chip, Collapse, Field, NumInput, Page, Row, SectionTitle, Segmented, TextInput, Toggle, confirmAsk, toast } from '../components/ui'
 import { IconCloud, IconFile, IconPalette, IconSparkle, IconSpeaker, IconVibrate } from '../components/Icons'
@@ -252,124 +252,71 @@ function InstallGuide() {
 }
 
 function SyncCard() {
-  const cfg = getSyncConfig()
-  const [url, setUrl] = useState(cfg?.url ?? '')
-  const [key, setKey] = useState(cfg?.key ?? '')
-  const [email, setEmail] = useState('')
-  const [pw, setPw] = useState('')
-  const [user, setUser] = useState<string | null>(null)
+  const [on, setOn] = useState(() => getSyncConfig() != null)
   const [state, setState] = useState<SyncState>({ status: 'off' })
   const [busy, setBusy] = useState(false)
-
   useEffect(() => onSyncState(setState), [])
-  useEffect(() => {
-    void currentUser().then((u) => setUser(u?.email ?? null))
-  }, [state.status])
+  if (!syncAvailable()) return null
 
-  async function run(fn: () => Promise<void>) {
+  const syncing = busy || state.status === 'syncing'
+  const tone = !on ? 'slate' : state.status === 'ok' ? 'green' : state.status === 'error' ? 'rose' : 'slate'
+  const label = !on ? '꺼짐' : state.status === 'syncing' ? '동기화 중…' : state.status === 'ok' ? '동기화됨' : state.status === 'error' ? '오류' : '대기 중'
+
+  async function now(full = false) {
     setBusy(true)
     try {
-      await fn()
-    } catch (e) {
-      toast(e instanceof Error ? e.message : String(e))
+      if (full) await resetSyncMarks()
+      const s = await syncNow()
+      if (s.status === 'ok') toast(`${full ? '전체 다시 동기화' : '동기화했어요'} · ${s.message}`)
+      else if (s.status === 'error') toast(s.message ?? '동기화하지 못했어요')
     } finally {
       setBusy(false)
     }
   }
 
-  const statusText: Record<SyncState['status'], string> = {
-    off: '꺼짐',
-    'signed-out': '로그인 필요',
-    syncing: '동기화 중…',
-    ok: '동기화됨',
-    error: '오류',
-  }
-
   return (
-    <Collapse
-      title={
+    <Card>
+      <SectionTitle right={<Badge tone={tone}>{label}</Badge>}>
         <span className="flex items-center gap-2">
-          <IconCloud size={18} /> 클라우드 동기화 (Supabase)
+          <IconCloud size={18} /> 클라우드 동기화
         </span>
-      }
-      right={<Badge tone={state.status === 'ok' ? 'green' : state.status === 'error' ? 'rose' : 'slate'}>{statusText[state.status]}</Badge>}
-    >
-      <div className="space-y-3">
-        <p className="text-xs leading-relaxed text-slate-500">
-          켜 두면 기록이 서버에도 저장돼서 폰을 바꿔도 이어서 쓸 수 있어요. Supabase 무료 프로젝트를 만들고, 저장소의 <b>supabase/schema.sql</b>을 SQL Editor에서 한 번 실행한 뒤 아래에 URL과 publishable(anon) 키를 넣으세요.
-        </p>
-        <Field label="Project URL">
-          <TextInput value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://xxxx.supabase.co" autoCapitalize="off" autoCorrect="off" />
-        </Field>
-        <Field label="Publishable (anon) key">
-          <TextInput value={key} onChange={(e) => setKey(e.target.value)} placeholder="sb_publishable_… 또는 eyJ…" autoCapitalize="off" autoCorrect="off" />
-        </Field>
-        <div className="flex gap-2">
-          <Button
-            variant="soft"
-            className="flex-1"
-            onClick={() => {
-              if (!url.trim() || !key.trim()) {
-                setSyncConfig(null)
-                toast('동기화 설정을 지웠어요')
-                return
-              }
-              setSyncConfig({ url: url.trim(), key: key.trim() })
-              toast('저장했어요. 이제 로그인하세요')
-              void syncNow()
+      </SectionTitle>
+      <Row
+        title="자동 동기화"
+        sub="앱을 열 때와 기록을 바꿀 때 서버에 저장하고, 다른 기기에서 바꾼 것도 받아와요"
+        right={
+          <Toggle
+            label="자동 동기화"
+            checked={on}
+            onChange={(v) => {
+              setOn(v)
+              setSyncEnabled(v)
             }}
-          >
-            연결 정보 저장
-          </Button>
-        </div>
-
-        {getSyncConfig() && (
-          <div className="space-y-2 rounded-2xl bg-surface-2 p-3">
-            {user ? (
-              <>
-                <p className="text-sm">
-                  로그인: <b>{user}</b>
-                </p>
-                {state.at && <p className="text-xs text-slate-500">마지막 동기화 {formatTime(state.at)} · {state.message}</p>}
-                {state.status === 'error' && <p className="text-xs text-rose-500">{state.message}</p>}
-                <div className="flex gap-2">
-                  <Button className="flex-1" disabled={busy} onClick={() => run(async () => { await syncNow() })}>
-                    지금 동기화
-                  </Button>
-                  <Button variant="soft" disabled={busy} onClick={() => run(async () => { await signOut(); setUser(null) })}>
-                    로그아웃
-                  </Button>
-                </div>
-                <button
-                  type="button"
-                  className="text-xs text-slate-400 underline"
-                  onClick={() => run(async () => { await resetSyncMarks(); await syncNow(); toast('전체 다시 동기화') })}
-                >
-                  처음부터 전체 다시 동기화
-                </button>
-              </>
-            ) : (
-              <>
-                <Field label="이메일">
-                  <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="off" />
-                </Field>
-                <Field label="비밀번호 (6자 이상)">
-                  <TextInput type="password" value={pw} onChange={(e) => setPw(e.target.value)} />
-                </Field>
-                <div className="flex gap-2">
-                  <Button className="flex-1" disabled={busy || !email || !pw} onClick={() => run(async () => { await signIn(email, pw); toast('로그인됐어요'); await syncNow() })}>
-                    로그인
-                  </Button>
-                  <Button variant="soft" disabled={busy || !email || pw.length < 6} onClick={() => run(async () => { toast(await signUp(email, pw)); await syncNow() })}>
-                    처음 가입
-                  </Button>
-                </div>
-              </>
-            )}
+          />
+        }
+      />
+      {on && (
+        <div className="mt-1 space-y-2">
+          <p className="text-xs text-slate-500">
+            {state.status === 'syncing'
+              ? '동기화 중…'
+              : state.at
+                ? `마지막 동기화 ${formatTime(state.at)}${state.status === 'ok' && state.message ? ` · ${state.message}` : ''}`
+                : '곧 처음 동기화해요'}
+          </p>
+          {state.status === 'error' && <p className="text-xs text-rose-500">{state.message}</p>}
+          <div className="flex gap-2">
+            <Button className="flex-1" disabled={syncing} onClick={() => void now()}>
+              지금 동기화
+            </Button>
+            <Button variant="soft" disabled={syncing} onClick={() => void now(true)}>
+              전체 다시
+            </Button>
           </div>
-        )}
-      </div>
-    </Collapse>
+        </div>
+      )}
+      <p className="mt-3 text-[11px] leading-relaxed text-slate-400">같은 앱 주소로 여는 기기는 모두 같은 기록을 써요. 주소를 아는 사람은 누구나 기록을 보고 바꿀 수 있으니 링크는 남에게 보내지 마세요.</p>
+    </Card>
   )
 }
 

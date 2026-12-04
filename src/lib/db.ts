@@ -74,10 +74,13 @@ export function newId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-/** 저장 (updatedAt 갱신 + 동기화 예약) */
+/** 저장 (updatedAt 갱신 + 동기화 예약).
+ * 다른 기기 시계가 빨라 받아 온 기록의 updatedAt이 더 커도, 여기서 고친 게 항상 이기도록 기존 값 +1 이상 */
 export async function save<T extends Syncable>(table: SyncTable, row: T): Promise<T> {
-  const next = { ...row, updatedAt: stamp() }
-  await tableOf(table).put(next)
+  const t = tableOf(table)
+  const prev = await t.get(row.id)
+  const next = { ...row, updatedAt: Math.max(stamp(), (prev?.updatedAt ?? 0) + 1) }
+  await t.put(next)
   emitChange()
   return next
 }
@@ -87,7 +90,7 @@ export async function remove(table: SyncTable, id: string): Promise<void> {
   const t = tableOf(table)
   const row = await t.get(id)
   if (!row) return
-  await t.put({ ...row, deleted: true, updatedAt: stamp() })
+  await t.put({ ...row, deleted: true, updatedAt: Math.max(stamp(), row.updatedAt + 1) })
   emitChange()
 }
 
@@ -200,7 +203,7 @@ export async function restore(table: SyncTable, id: string): Promise<void> {
   const t = tableOf(table)
   const row = await t.get(id)
   if (!row) return
-  await t.put({ ...row, deleted: false, updatedAt: stamp() })
+  await t.put({ ...row, deleted: false, updatedAt: Math.max(stamp(), row.updatedAt + 1) })
   emitChange()
 }
 

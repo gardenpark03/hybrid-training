@@ -26,21 +26,18 @@
 
 ## 데이터 저장
 
-- 기본: 모든 기록은 **폰 안(IndexedDB)** 에만 저장돼요. 이 저장소에는 개인 기록이 올라가지 않아요.
+- 기본: 모든 기록은 **폰 안(IndexedDB)** 에 저장되고, 동기화 서버(Supabase)에도 올라가요. 이 GitHub 저장소에는 개인 기록이 올라가지 않아요.
 - 백업: 설정 → 백업 파일 내보내기 (파일 앱이나 에어드롭으로 저장)
-- 동기화(선택): Supabase 무료 프로젝트로 여러 기기에서 같은 기록을 써요.
+- 동기화: Supabase 무료 프로젝트에 자동 저장돼요. 같은 앱 주소로 여는 기기는 모두 같은 기록을 써요 (로그인 없음).
 
-## Supabase 동기화 켜기 (선택, 약 5분)
+## 동기화 구조
 
-1. https://supabase.com 에서 무료 프로젝트 만들기
-2. 대시보드 → **SQL Editor** → New query → [`supabase/schema.sql`](supabase/schema.sql) 내용을 전부 붙여넣고 **Run**
-3. 대시보드 → **Project Settings → API** 에서 **Project URL** 과 **publishable(anon) key** 복사
-4. 앱 → 설정 → 클라우드 동기화 → URL·키 붙여넣고 **연결 정보 저장**
-5. 이메일·비밀번호로 **처음 가입** → (확인 메일이 오면 링크 클릭) → **로그인**
-
-- 각 사용자는 자기 기록만 읽고 쓸 수 있게 행 수준 보안(RLS)이 걸려 있어요.
-- publishable(anon) 키는 앱에 넣어도 되는 공개용 키예요. **service_role 키는 절대 넣지 마세요.**
 - 앱을 열 때, 다시 돌아올 때, 기록을 바꾸고 몇 초 뒤에 자동으로 동기화돼요. 같은 항목은 더 최근에 바꾼 쪽이 이겨요.
+- 서버 주소·공개 키·공간 코드는 저장소 **Settings → Secrets and variables → Actions → Variables** 의 `SYNC_URL`, `SYNC_KEY`, `SYNC_CODE` 로 빌드할 때 들어가요. 셋 중 하나라도 없으면 동기화 없이 폰에만 저장돼요.
+- 서버 쪽은 [`supabase/schema.sql`](supabase/schema.sql) 을 SQL Editor에서 한 번 실행하면 돼요. 테이블은 API로 직접 못 읽고, 공간 코드를 아는 쪽만 `sync_push` · `sync_pull` 함수로 읽고 써요.
+- 공간 코드가 앱에 들어 있으니 **앱 주소를 아는 사람은 누구나 같은 기록을 보고 바꿀 수 있어요.** 링크를 공유하지 마세요. 나만 쓰게 바꾸려면 `SYNC_CODE` 를 바꾸고 배포하면 새 공간으로 시작해요.
+- `SYNC_KEY` 에는 publishable(anon) 키만 넣어요. **service_role / secret 키는 절대 넣지 마세요.**
+- 설정 → 클라우드 동기화에서 이 기기만 동기화를 끌 수 있어요.
 
 ## 개발
 
@@ -53,4 +50,4 @@ npm run build    # 배포용 빌드 (dist/)
 
 `main` 브랜치에 푸시하면 GitHub Actions가 테스트 → 빌드 → GitHub Pages 배포까지 자동으로 해요.
 
-기술: React 19 · TypeScript · Vite · Tailwind CSS · Dexie(IndexedDB) · vite-plugin-pwa · Supabase(선택)
+기술: React 19 · TypeScript · Vite · Tailwind CSS · Dexie(IndexedDB) · vite-plugin-pwa · Supabase(동기화, 라이브러리 없이 RPC)
