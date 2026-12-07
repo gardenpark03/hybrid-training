@@ -103,5 +103,12 @@ describe('그림', () => {
     const push = compile(FIGURES.pushup)
     const { sk } = push.frame(push.duration / 3)
     expect(near(sk.ha[0], [10, 6.5])).toBeLessThan(1)
+    // 수도 플란체 푸시업: 내려가도 손은 바닥 그 자리, 어깨는 손보다 앞
+    const ppp = compile(FIGURES.ppp)
+    for (let i = 0; i <= 10; i++) {
+      const f = ppp.frame((ppp.duration * i) / 10).sk
+      expect(near(f.ha[0], [10, 1.5])).toBeLessThan(1.5)
+      expect(f.sh[0][0]).toBeGreaterThan(10)
+    }
   })
 })

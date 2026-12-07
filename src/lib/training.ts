@@ -248,6 +248,7 @@ const MUSCLE_BY_ID: Record<string, string> = {
   'mon-wpu': '등', 'mon-bench': '가슴', 'mon-csrow': '등', 'mon-lat': '어깨 옆', 'mon-1arow': '등', 'mon-incmach': '가슴', 'mon-rdelt': '어깨 뒤', 'mon-inccurl': '이두',
   'tue-squat': '대퇴사두', 'tue-rdl': '햄스트링', 'tue-bss': '대퇴사두', 'tue-lcurl': '햄스트링', 'tue-lext': '대퇴사두', 'tue-calf': '종아리', 'tue-hlr': '복근·코어', 'tue-abwheel': '복근·코어',
   'wed-wdip': '가슴', 'wed-pushup': '가슴', 'wed-incdb': '가슴', 'wed-fly': '가슴', 'wed-lat': '어깨 옆', 'wed-ohext': '삼두', 'wed-pushdown': '삼두', 'wed-wcurl': '전완', 'wed-rwcurl': '전완', 'wed-prosup': '전완',
+  'wed-ppp': '가슴', 'wed-rdelt': '어깨 뒤', 'fri-pushdown': '삼두',
   'fri-pullup': '등', 'fri-dip': '가슴', 'fri-ohp': '어깨 앞', 'fri-tbar': '등', 'fri-lat': '어깨 옆', 'fri-rdelt': '어깨 뒤', 'fri-hammer': '이두', 'fri-bbcurl': '이두', 'fri-deadhang': '전완',
   'sat-dl': '햄스트링', 'sat-fsq': '대퇴사두', 'sat-nordic': '햄스트링', 'sat-lunge': '대퇴사두', 'sat-hipthrust': '둔근', 'sat-shrug': '상부 승모', 'sat-calf': '종아리', 'sat-ccrunch': '복근·코어',
   'sat-lsit': '복근·코어', 'sat-hollow': '복근·코어',

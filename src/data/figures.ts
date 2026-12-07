@@ -617,6 +617,14 @@ const plancheLean = (ankleX: number, th: number, extra: Partial<Pose> = {}): Pos
   const r = (th * Math.PI) / 180
   return { p: [ankleX + 45 * Math.cos(r), 7 + 45 * Math.sin(r)], t: th, h: th - 8, a1: T(10, 1.5, -1), l1: [th + 180, th + 180], ...extra }
 }
+// 수도 플란체 푸시업: 린 자세 그대로 팔을 굽혀 내려감
+const ppp: FigureSpec = {
+  muscles: [M.frontDelt, M.chest, M.triceps],
+  poses: [
+    plancheLean(-51.4, 20.2, { f1: -126, d: 0.9, hold: 0.3, label: '어깨를 손보다 앞으로' }),
+    plancheLean(-48, 6.5, { f1: -126, d: 1.3, hold: 0.25, label: '기울기 유지하며 내려가기' }),
+  ],
+}
 const planche: FigureSpec = {
   muscles: [M.frontDelt, M.abs],
   poses: [plancheLean(-59.1, 21, { f1: -75, d: 0.9, hold: 0.3, label: '시작' }), plancheLean(-51.4, 20.2, { f1: -126, d: 1.1, hold: 1.4, label: '앞으로 기울이기' })],
@@ -861,7 +869,7 @@ const run: FigureSpec = {
 
 export const FIGURES: Record<string, FigureSpec> = {
   pullup, wpullup, archer, deadhang, scappull, chestrow, tbar, seatedrow, onearmrow, facepull, pullapart, reardelt,
-  benchpress, inclinedb, inclinemachine, pushup, pushupplus, dip, wdip, ohp, cablefly, lateral, shrug,
+  benchpress, inclinedb, inclinemachine, pushup, pushupplus, ppp, dip, wdip, ohp, cablefly, lateral, shrug,
   bbcurl, hammer, inclinecurl, pushdown, ohext, wristcurl, revwristcurl, prosup,
   backsquat, frontsquat, legpress, rdl, deadlift, bss, lunge, legcurl, legext, calf, hipthrust, nordic,
   hlr, abwheel, ccrunch, deadbug, hollow, sideplank, copenhagen, suitcase, pallof, lsit, birddog,

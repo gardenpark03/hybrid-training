@@ -69,7 +69,7 @@ export const SEED_MEASURE: MeasureDoc = {
     { day: 'tue', text: '스쿼트 3–5RM, 불가리안 스플릿 스쿼트 좌우' },
     { day: 'wed', text: '맨몸 퍼포먼스 (풀업·딥스·푸시업·데드행) → 기술 (프론트레버·아처·L-sit·플란체 린)' },
     { day: 'thu', text: '휴식 + 집: McGill 코어, 사이드 플랭크, 제자리걸음, 벽 핸드스탠드' },
-    { day: 'fri', text: '데드리프트·OHP 3–5RM, 원암 로우 좌우, 팔로프 좌우' },
+    { day: 'fri', text: '데드리프트 3–5RM, 원암 로우 좌우, 팔로프 좌우' },
     { day: 'sat', text: '30분 이지런 + 좌우 비대칭 2차 측정 (순서 바꿔서)' },
     { day: 'sun', text: '휴식' },
   ],

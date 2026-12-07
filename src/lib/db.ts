@@ -136,9 +136,9 @@ const DOC_IDS: DocId[] = ['routine', 'skills', 'measure', 'nutrition', 'settings
  * 고친 문서는 설정 화면에 '새 기본값 있음' 안내가 떠요.
  */
 export const SEED_VERSION: Record<Exclude<DocId, 'settings'>, number> = {
-  routine: 1,
-  skills: 1,
-  measure: 1,
+  routine: 2,
+  skills: 2,
+  measure: 2,
   nutrition: 1,
 }
 
