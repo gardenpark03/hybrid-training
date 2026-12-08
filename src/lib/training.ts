@@ -251,7 +251,7 @@ const MUSCLE_BY_ID: Record<string, string> = {
   'wed-ppp': '가슴', 'wed-1arow': '등', 'wed-rdelt': '어깨 뒤', 'fri-pushdown': '삼두',
   'fri-pullup': '등', 'fri-dip': '가슴', 'fri-ohp': '어깨 앞', 'fri-tbar': '등', 'fri-lat': '어깨 옆', 'fri-rdelt': '어깨 뒤', 'fri-hammer': '이두', 'fri-bbcurl': '이두', 'fri-deadhang': '전완',
   'sat-dl': '햄스트링', 'sat-fsq': '대퇴사두', 'sat-nordic': '햄스트링', 'sat-lunge': '대퇴사두', 'sat-hipthrust': '둔근', 'sat-shrug': '상부 승모', 'sat-calf': '종아리', 'sat-ccrunch': '복근·코어',
-  'sat-lsit': '복근·코어', 'sat-hollow': '복근·코어',
+  'sat-lsit': '복근·코어', 'sat-hollow': '복근·코어', 'tue-hollow': '복근·코어',
 }
 
 const MUSCLE_RULES: [RegExp, string][] = [

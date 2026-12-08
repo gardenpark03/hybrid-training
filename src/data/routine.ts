@@ -99,6 +99,7 @@ export const SEED_ROUTINE: RoutineDoc = {
           id: 'tue-home', kind: 'home', title: '저녁 집', where: '집', time: '귀가 후',
           exercises: [
             ex('tue-hs', '핸드스탠드', HS_SHORT, 'time', { sets: 2, skill: 'handstand' }),
+            ex('tue-hollow', '할로우 바디', '3×20–30초', 'time', { sets: 3, note: '플란체 몸통 자세 연습: 허리를 바닥에 붙이고 꼬리뼈 말기. 허리가 뜨면 무릎을 굽혀 난이도 낮추기' }),
             chk('tue-chintuck', '턱 당기기', '3×10회 × 10초'),
             chk('tue-yraise', '엎드려 Y 레이즈', '2×10'),
           ],
