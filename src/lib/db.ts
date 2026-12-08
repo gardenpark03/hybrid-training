@@ -136,10 +136,10 @@ const DOC_IDS: DocId[] = ['routine', 'skills', 'measure', 'nutrition', 'settings
  * 고친 문서는 설정 화면에 '새 기본값 있음' 안내가 떠요.
  */
 export const SEED_VERSION: Record<Exclude<DocId, 'settings'>, number> = {
-  routine: 4,
+  routine: 5,
   skills: 3,
   measure: 2,
-  nutrition: 1,
+  nutrition: 2,
 }
 
 /** 처음 실행 때 기본 루틴·식단 등을 넣기. updatedAt=1 이라 동기화된 데이터가 있으면 그쪽이 이김 */

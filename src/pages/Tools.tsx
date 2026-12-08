@@ -229,7 +229,7 @@ function PaceTool() {
   const hrMax = age ? Math.round(208 - 0.7 * age) : 0
   const zones = hrMax
     ? [
-        { name: '이지 (대화 가능)', lo: 0.6, hi: 0.75, note: '금요일 이지런 · 150 이하 권장' },
+        { name: '이지 (대화 가능)', lo: 0.6, hi: 0.75, note: '목요일 이지런 · 150 이하 권장' },
         { name: '템포', lo: 0.8, hi: 0.87 },
         { name: '역치', lo: 0.87, hi: 0.92, note: '월요일 역치 5분 반복' },
         { name: '인터벌 (VO₂max)', lo: 0.9, hi: 0.95, note: '월요일 인터벌 4분 × 4' },

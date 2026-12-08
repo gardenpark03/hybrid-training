@@ -244,7 +244,7 @@ export function readiness(today: BodyLog | undefined, history: BodyLog[], date: 
   if (today.condition != null && today.condition <= 2) flags.push('컨디션 낮음')
   const low = flags.length >= 2 || today.condition === 1
   if (low)
-    return { level: 'low', flags, rhrBase, tip: '피곤 신호가 겹쳤어요. 빼는 순서: 고립 운동 → 금요일 이지런 → 맨몸 퍼포먼스 세트 −1. 기술과 큰 복합 운동은 지켜요.' }
+    return { level: 'low', flags, rhrBase, tip: '피곤 신호가 겹쳤어요. 빼는 순서: 고립 운동 → 목요일 이지런 → 맨몸 퍼포먼스 세트 −1. 기술과 큰 복합 운동은 지켜요.' }
   if (flags.length === 1) return { level: 'ok', flags, rhrBase, tip: '무리하지 말고 오늘은 RIR을 1 넉넉하게.' }
   return { level: 'good', flags, rhrBase, tip: today.condition && today.condition >= 4 ? '컨디션 좋아요. 계획대로 가요!' : '특별한 피로 신호는 없어요.' }
 }
