@@ -144,8 +144,9 @@ describe('세션 만들기', () => {
     expect(plannedSets(wpu, wi6)).toBe(2)
   })
   it('좌우 운동은 왼·오 세트를 만든다', () => {
-    const entries = buildEntries(gym)
-    const row = entries.find((e) => e.exerciseId === 'mon-1arow')!
+    const wedGym = SEED_ROUTINE.days.find((d) => d.key === 'wed')!.blocks.find((b) => b.id === 'wed-gym')!
+    const entries = buildEntries(wedGym)
+    const row = entries.find((e) => e.exerciseId === 'wed-1arow')!
     expect(row.sets).toHaveLength(4)
     expect(row.sets.map((s) => s.side)).toEqual(['L', 'R', 'L', 'R'])
   })

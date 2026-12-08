@@ -58,7 +58,6 @@ export const SEED_ROUTINE: RoutineDoc = {
             warm('mon-gym-w', '자전거 3분 → 밴드 외회전 1×12/팔 (가볍게) → 밴드 풀어파트 1×15 → 월 슬라이드 1×8 → 램프 세트'),
             ex('mon-wpu', '중량 풀업', '4×4–6, RIR 1–2', 'weighted', { rest: '2–3분', sets: 4, lift: 'wpu' }),
             ex('mon-bench', '바벨 벤치프레스', '3×5–6, RIR 1–2', 'weight', { rest: '2–3분', sets: 3, lift: 'bench' }),
-            ex('mon-1arow', '원암 덤벨 로우 (약한 쪽 먼저)', '2×10–12/팔', 'weight', { rest: '90초', sets: 2, perSide: true }),
             ex('mon-lat', '덤벨 사이드 레터럴 (어깨 높이까지)', '3×12–20', 'weight', { rest: '60–90초', sets: 3, group: 'A' }),
             ex('mon-rdelt', '리어 델트 플라이', '2×15–20', 'weight', { rest: '60–90초', sets: 2, group: 'A' }),
             ex('mon-inccurl', '인클라인 덤벨 컬', '3×10–12', 'weight', { rest: '60–90초', sets: 3 }),
@@ -108,7 +107,7 @@ export const SEED_ROUTINE: RoutineDoc = {
     {
       key: 'wed',
       title: '플란체 메인 + 아처 풀업 + 중량 딥스',
-      summary: '공원 플란체 린·수도 플란체 푸시업·아처 풀업·프론트레버 가볍게 · 중량 딥스 · 어깨·삼두',
+      summary: '공원 플란체 린·수도 플란체 푸시업·아처 풀업·프론트레버 가볍게 · 중량 딥스 · 원암 로우 · 어깨·삼두',
       blocks: [
         block({
           id: 'wed-skill', kind: 'skill', title: '공원 – 플란체 (린·수도 플란체 푸시업) + 아처 풀업 + 프론트레버 가볍게', where: '공원', time: '18:00',
@@ -121,10 +120,11 @@ export const SEED_ROUTINE: RoutineDoc = {
           ],
         }),
         block({
-          id: 'wed-gym', kind: 'gym', title: '헬스장 – 중량 딥스 + 어깨·삼두', where: '헬스장', time: '19:00',
+          id: 'wed-gym', kind: 'gym', title: '헬스장 – 중량 딥스 + 로우 + 어깨·삼두', where: '헬스장', time: '19:00',
           exercises: [
             warm('wed-gym-w', '자전거 3분 → 옆으로 누워 외회전 1×12/팔 (가볍게) → 밴드 풀어파트 1×15 → 램프 세트'),
             ex('wed-wdip', '중량 딥스', '4×6–8, RIR 1–2', 'weighted', { rest: '2–3분', sets: 4, lift: 'wdip', note: '1–2주차는 맨몸으로 얕게 시작, 통증 없으면 깊이·중량 추가' }),
+            ex('wed-1arow', '원암 덤벨 로우 (약한 쪽 먼저)', '2×10–12/팔', 'weight', { rest: '90초', sets: 2, perSide: true }),
             ex('wed-lat', '덤벨 사이드 레터럴', '3×15–20', 'weight', { rest: '60–90초', sets: 3, group: 'A' }),
             ex('wed-rdelt', '리어 델트 플라이', '2×15–20', 'weight', { rest: '60–90초', sets: 2, group: 'A' }),
             ex('wed-ohext', '케이블 오버헤드 트라이셉스 익스텐션', '2×10–15', 'weight', { rest: '60–90초', sets: 2 }),
